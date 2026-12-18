@@ -1,0 +1,8 @@
+.idea/
+.claude/*
+!.claude/CLAUDE.md
+!.claude/agents/
+!.claude/skills/
+.claude/**/.DS_Store
+target/
+*.iml

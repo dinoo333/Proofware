@@ -1,7 +1,7 @@
 # Proofware user guide
 
-This guide is for two roles. Part I is for the **Developer** who adopts Proofware: write a theory file and
-a binding, record a verification run, run the checker and read the report. Part II is for the
+This guide is for two roles. Part I is for the **Developer** who adopts Proofware: write the model in
+Proofware's DSL and a binding, record a verification run, run the checker and read the report. Part II is for the
 **Verifier**, an AI or a person, who hunts for violations and judges what a run did not check.
 
 Terms are used as [domain_spec.md §2](docs/domain_spec.md#2-ubiquitous-language) defines them. The
@@ -36,60 +36,43 @@ classes and methods by their names.
 
 # Part I — Developer
 
-## 1. Write a theory file
+## 1. Write the model
 
-A theory file is a text file, for example Markdown. The checker reads two kinds of statement line from
-it and ignores every other line.
+The model is a Java class in test scope. It declares the signature and the axioms with the DSL of the
+package `io.proofware.model`, and it returns them from a method with this signature:
 
-### Statement lines
-
-A statement line has this shape:
-
-```text
-<name>.<KIND><number>  <body>
+```java
+public static Model model()
 ```
 
-- The identifier starts in column 0. `<name>` is an ASCII letter followed by ASCII letters, digits or
-  `_`. `<KIND>` is upper-case letters, and `<number>` is digits.
-- Write two spaces between the identifier and the body. More spaces are also accepted. One space or a
-  tab makes the line ignored.
-- Kind `V` is a signature statement and kind `A` is an axiom. Statements of any other kind are ignored.
-- Every other line is ignored: prose, headings, code fences and sub-lines such as
-  `office.V5.gloss  the seat is never sold`. Statement lines may stand inside a code fence or outside
-  one.
-- The same identifier on two `V` or `A` lines stops the check with exit status 2.
+The Java compiler checks the sorts and the number of arguments of every symbol. `Model.of` checks the
+rest when the checker calls `model()`.
 
-An ignored line gives no message. An ignored `A` line has no entry in the report.
+### Signature
 
-### Signature statements
+The static methods of `io.proofware.model.Dsl` declare the signature. Each declaration takes an
+identifier first and a name second. The identifier names the declaration in a review. The name is what
+a binding and a trace use.
 
-A `V` statement has one of these forms:
-
-| Body | Declares |
+| Method | Declares |
 |---|---|
-| `sort S` | the sort `S` |
-| `pred P` | the predicate `P`, without arguments |
-| `pred P ⊆ S1 × S2` | the predicate `P`, with the sort of each argument |
-| `func f : S1 × S2 → S` | the function `f`, with the sorts of its arguments and the sort `S` of its value |
-| `const a, b : S` | the constants `a` and `b`, of sort `S` |
-| `def ∀x. P(x) ↔ φ` | the definition of `P` by the formula `φ` |
+| `sort(id, name)` | a sort |
+| `pred(id, name)`, `pred(id, name, S1)`, `pred(id, name, S1, S2)` | a predicate with zero, one or two arguments, of the given sorts |
+| `func(id, name, S1, R)`, `func(id, name, S1, S2, R)` | a function with one or two arguments and a value of sort `R` |
+| `constant(id, name, S)` | a constant of sort `S` |
+| `def(id, name, body)`, `def(id, name, x, body)`, `def(id, name, x, y, body)` | a predicate with zero, one or two parameters, defined as equivalent to the formula `body` |
 
-- Write the spaces and the symbols `⊆`, `×`, `→` and `:` as shown.
-- A `pred`, `func` or `const` line declares the sorts it uses, so a `sort` line is optional.
-- The same name declared twice by `pred`, `func`, `const` or `def` stops the check with exit status 2.
-  A repeated `sort` line has no effect.
-- A definition's head is a predicate applied to variables. The checker expands the definition where an
-  axiom uses it. A binding never reports it. Tags in square brackets may follow `def `.
-- A tag at the end of a `V` line, after a space, makes the line ignored, except on a `pred` line with
-  `⊆`.
-- A `V` line that matches none of these forms is ignored without a message. See
-  [Pitfalls](#pitfalls).
+- Each sort has a marker type, such as `interface Seat {}`. A `Sort<Seat>` keeps the seats apart from
+  the other sorts at compile time.
+- `S.var("x")` returns a variable `x` of sort `S`.
+- The checker expands a definition where an axiom uses it. A binding never reports it.
 
 ### State and fluents
 
-`State` is a reserved sort. A predicate whose first sort is `State` is a fluent, for example
-`pred Issued ⊆ State × Ticket`. A fluent holds from the state its fact was recorded in onward. It never
-becomes false again within a world. A binding reports a fluent without its state.
+`Dsl.STATE` is the built-in sort of the moments of a world. Its marker type is `State`. A predicate
+whose first sort is `STATE` is a fluent, for example `pred("office.V6", "Issued", STATE, TICKET)`. A
+fluent holds from the state its fact was recorded in onward. It never becomes false again within a
+world. A binding reports a fluent without its state.
 
 In the current checker, a variable of sort `State` takes these values in a world: 0, the order of each
 fluent fact, and the order of the world's last fact of any symbol.
@@ -99,121 +82,124 @@ states before it was recorded.
 
 ### Axioms
 
-An `A` statement is optional tags, then a formula:
+An axiom is built in this order:
 
-```text
-office.A2  [FOL]  ∀s,k,t. Blocked(t) ∧ Issued(s,k) → seatOf(k) ≠ t
+```java
+axiom("office.A2").forAll(s, k, t)
+    .holds(BLOCKED.of(t).and(ISSUED.of(s, k)).implies(SEAT_OF.of(k).ne(t)))
+    .gloss("No ticket is issued for a blocked seat.");
 ```
 
-The tags are leading text in square brackets, such as `[FOL]`. The checker removes them and ignores
-their content. Write several tags without space between them: `[FOL][X]`.
+`forAll` gives the variables of the leading universal quantifier. `holds` gives the formula. `gloss`
+says in words what the axiom says.
 
-### Formula notation
-
-The notation is Unicode only.
+### Formulas
 
 | Write | Meaning |
 |---|---|
-| `∀x,y. φ` | for every `x` and `y` |
-| `∃x. φ` | for some `x` |
-| `¬φ` | not |
-| `φ ∧ ψ` | and |
-| `φ ∨ ψ` | or |
-| `φ → ψ` | implies; groups to the right |
-| `φ ↔ ψ` | if and only if |
-| `⊥` | false |
-| `t = u`, `t ≠ u` | equal, not equal |
-| `t < u`, `t ≤ u` | less than, less than or equal |
-| `t + u` | sum |
-| `( … )` | grouping |
+| `P.of(x)`, `P.of(x, y)`; a predicate without arguments is itself a formula | an atom |
+| `f.of(x)`, `f.of(x, y)` | a function application, a term |
+| `a.and(b)`, `and(a, b, …)` | and |
+| `a.or(b)`, `or(a, b, …)` | or |
+| `a.implies(b)` | implies |
+| `a.iff(b)` | if and only if |
+| `not(a)` | not |
+| `exists(x, a)` | for some `x` |
+| `forAll(x, a)` | for every `x` |
+| `t.eq(u)`, `t.ne(u)` | equal, not equal |
+| `lt(s1, s2)` | state `s1` comes before state `s2`; only on terms of sort `State` |
 
-- From weakest to strongest binding: `↔`, `→`, `∨`, `∧`, then `¬` and the quantifiers. The body of a
-  quantifier reaches as far to the right as it can.
-- A name is an ASCII letter followed by ASCII letters, digits or `_`, and optionally one or more `'`.
-- An atom is `P(t1, t2)`, or `P` alone for a predicate without arguments.
-- A term is a variable, a constant, a function application `f(t)`, a whole number, or a sum `t + u`.
-- Numerals, `+`, `<` and `≤` work on states only. A comparison of names with `<` or `≤` is false.
+The method calls group the formula, so no notation needs parentheses or precedence.
 
 ### How the checker reads an axiom
 
 The checker reads an axiom as `∀x. premise → conclusion`:
 
-1. The leading `∀` quantifiers give the variables.
+1. The variables of `forAll`, and of any `forAll(...)` formula that follows directly, are the variables.
 2. If the rest is an implication, its left side is the premise and its right side the conclusion. When
    the premise is a conjunction, its parts are the conjuncts.
 3. If the rest is not an implication, the axiom has no premise.
 
-`∃` may appear anywhere. In a premise, put it in parentheses: `(∃s. Shipped(s,o)) → Paid(o)`. Without
-them, the `∃` takes the whole implication and the axiom has no premise.
-
-### Sorts of variables
-
-The checker infers the sort of each variable from the places it stands in: an argument of a predicate
-or a function, or one side of a comparison whose other side has a known sort. A variable has one sort in
-the whole axiom, also when two quantifiers use the same name.
+### Variables
 
 A quantified variable ranges over every individual of its sort in the world. These are the names that
 the world's facts carry in places of that sort, and the elements reported for that sort. `State` is the
 exception described above.
 
-The absence of a fact means the symbol is false. `¬P(x)` is true when no fact `P(x)` was recorded.
+The absence of a fact means the symbol is false. `not(P.of(x))` is true when no fact `P(x)` was
+recorded.
 
-### What the checker does with a mistake
+### What `Model.of` rejects
 
-| Mistake | Result |
-|---|---|
-| A line that is not a statement line, such as a tab after the identifier | ignored, no message |
-| A `V` line that matches no form | ignored, no message |
-| An identifier on two statements, or a `pred`, `func`, `const` or `def` name declared twice | the check stops, exit status 2 |
-| A name the binding declares that the theory does not | the check stops, exit status 2 |
-| A formula that cannot be read | the axiom is NOT EVALUABLE |
-| A variable with no sort or two sorts, or a symbol with the wrong number of arguments | the axiom is NOT EVALUABLE |
+`Model.of(declarations, axioms)` throws when the model has one of these mistakes:
+
+- a null part;
+- a variable that no quantifier binds;
+- one letter with two sorts in one axiom or one definition;
+- two declarations or axioms with one identifier;
+- two symbols or two sorts with one name, or a sort named `State`;
+- a symbol applied to the wrong number or sorts of arguments;
+- a comparison of two different sorts, or `lt` on a sort other than `State`;
+- a quantifier without variables;
+- a symbol that the declarations do not list.
+
+The checker then stops with exit status 2 and prints the cause. No verdict is given.
 
 ### Example
 
-The sample theory is
-[office.theory.md](io.proofware.acceptance/src/test/resources/office.theory.md). Its signature:
+The sample model is
+[OfficeModel](io.proofware.acceptance/src/test/java/io/proofware/acceptance/office/OfficeModel.java).
+Its signature:
 
-```text
-office.V1  sort State
-office.V1.gloss  a moment of one box office
+```java
+public static final Sort<Seat> SEAT = sort("office.V2", "Seat");
+public static final Sort<Guest> GUEST = sort("office.V3", "Guest");
+public static final Sort<Ticket> TICKET = sort("office.V4", "Ticket");
 
-office.V2  sort Seat
-office.V3  sort Guest
-office.V4  sort Ticket
-
-office.V5  pred Blocked ⊆ Seat
-office.V5.gloss  the seat is never sold
-
-office.V6  pred Issued ⊆ State × Ticket
-office.V6.gloss  the ticket has been issued
-
-office.V7  func seatOf : Ticket → Seat
-office.V8  func guestOf : Ticket → Guest
-
-office.V9  pred Cancelled ⊆ State
-office.V9.gloss  the show has been cancelled
-
-office.V10  pred Refunded ⊆ State × Ticket
-office.V10.gloss  the ticket has been refunded
+/** The seat is never sold. */
+public static final Pred1<Seat> BLOCKED = pred("office.V5", "Blocked", SEAT);
+/** The ticket has been issued. */
+public static final Pred2<State, Ticket> ISSUED = pred("office.V6", "Issued", STATE, TICKET);
+/** The seat of a ticket. */
+public static final Func1<Ticket, Seat> SEAT_OF = func("office.V7", "seatOf", TICKET, SEAT);
+/** The guest of a ticket. */
+public static final Func1<Ticket, Guest> GUEST_OF = func("office.V8", "guestOf", TICKET, GUEST);
+/** The show has been cancelled. */
+public static final Pred1<State> CANCELLED = pred("office.V9", "Cancelled", STATE);
+/** The ticket has been refunded. */
+public static final Pred2<State, Ticket> REFUNDED =
+    pred("office.V10", "Refunded", STATE, TICKET);
 ```
 
-Its axioms:
+Its axioms and its `model()` method:
 
-```text
-office.A1  [FOL]  ∀s,k1,k2. Issued(s,k1) ∧ Issued(s,k2) ∧ seatOf(k1) = seatOf(k2) → k1 = k2
-office.A1.gloss  A seat has at most one ticket.
+```java
+public static final Axiom ONE_TICKET_PER_SEAT = axiom("office.A1").forAll(s, k1, k2)
+    .holds(ISSUED.of(s, k1).and(ISSUED.of(s, k2)).and(SEAT_OF.of(k1).eq(SEAT_OF.of(k2)))
+        .implies(k1.eq(k2)))
+    .gloss("A seat has at most one ticket.");
 
-office.A2  [FOL]  ∀s,k,t. Blocked(t) ∧ Issued(s,k) → seatOf(k) ≠ t
-office.A2.gloss  No ticket is issued for a blocked seat.
+public static final Axiom NO_TICKET_FOR_BLOCKED_SEAT = axiom("office.A2").forAll(s, k, t)
+    .holds(BLOCKED.of(t).and(ISSUED.of(s, k)).implies(SEAT_OF.of(k).ne(t)))
+    .gloss("No ticket is issued for a blocked seat.");
 
-office.A3  [FOL]  ∀s1,s2,k. Cancelled(s1) ∧ s1 < s2 ∧ Issued(s2,k) → Issued(s1,k)
-office.A3.gloss  After the show is cancelled, no new ticket is issued.
+public static final Axiom NO_TICKET_AFTER_CANCELLING = axiom("office.A3").forAll(s1, s2, k)
+    .holds(CANCELLED.of(s1).and(lt(s1, s2)).and(ISSUED.of(s2, k)).implies(ISSUED.of(s1, k)))
+    .gloss("After the show is cancelled, no new ticket is issued.");
 
-office.A4  [FOL]  ∀s,k. Refunded(s,k) → Issued(s,k)
-office.A4.gloss  Only an issued ticket is refunded.
+public static final Axiom ONLY_ISSUED_TICKET_REFUNDED = axiom("office.A4").forAll(s, k)
+    .holds(REFUNDED.of(s, k).implies(ISSUED.of(s, k)))
+    .gloss("Only an issued ticket is refunded.");
+
+public static Model model() {
+  return Model.of(
+      List.of(SEAT, GUEST, TICKET, BLOCKED, ISSUED, SEAT_OF, GUEST_OF, CANCELLED, REFUNDED),
+      List.of(ONE_TICKET_PER_SEAT, NO_TICKET_FOR_BLOCKED_SEAT, NO_TICKET_AFTER_CANCELLING,
+          ONLY_ISSUED_TICKET_REFUNDED));
+}
 ```
 
+The variables are fields such as `Var<State> s = STATE.var("s")` and `Var<Ticket> k = TICKET.var("k")`.
 `Blocked` is not a fluent, so a blocked seat is blocked at every state of a world. `Issued` and
 `Cancelled` are fluents.
 
@@ -221,7 +207,7 @@ office.A4.gloss  Only an issued ticket is refunded.
 
 A binding says which events of the code make which symbols true. It holds no formula. It holds
 judgement: what counts as the event that makes a symbol true changes verdicts. Review a binding as you
-review a theory statement.
+review an axiom.
 
 ### The API
 
@@ -241,7 +227,7 @@ You write against five types of the package `io.proofware`:
   when the verification run starts. A package-private binding class makes the JVM abort before the run
   starts.
 - Put it in test scope.
-- Declare every symbol you report with `symbols(...)`. The theory must declare each of them, and none may
+- Declare every symbol you report with `symbols(...)`. The model must declare each of them, and none may
   be a definition. Otherwise the check stops with exit status 2.
 
 ### Probes
@@ -278,7 +264,7 @@ lost. The failed probe is a recorder fault. A fact with the wrong number
 of names stops the check with exit status 2.
 
 `facts.element(sort, name)` adds an individual to a sort of the current world when no fact mentions it.
-The sort must be one the theory declares. Do not report elements of sort `State`.
+The sort must be one the model declares. Do not report elements of sort `State`.
 
 `facts.nameOf(object)` returns a name such as `Ticket#1`. The same object always gets the same name, and
 no other object gets it in this run. The object stays reachable until the run ends. Such names vary
@@ -373,7 +359,6 @@ with the agent. Its second runs later, without the agent:
                             </includes>
                             <systemPropertyVariables>
                                 <proofware.trace>${proofware.trace}</proofware.trace>
-                                <proofware.theory>${proofware.theory}</proofware.theory>
                             </systemPropertyVariables>
                             <summaryFile>${failsafe.check.summary}</summaryFile>
                         </configuration>
@@ -388,15 +373,23 @@ of `<core jar>` instead.
 Run the checker in its own JVM, after the verification JVM has ended:
 
 ```sh
-java -jar <core jar> <theory file> <trace file> [axiom id ...]
+java -cp <core jar>:<model classes> io.proofware.check.Main <model class> <trace file> [axiom id ...]
 ```
 
-The checker loads no class of the code under check and no binding. See
+- `<model classes>` is the directory or JAR that holds the compiled model class, such as
+  `target/test-classes`.
+- `<model class>` is the binary name of the model class. The checker loads it and calls its `model()`
+  method.
+- `java -jar` ignores the class path, so it cannot load a model class. Use `-cp` and the class name
+  `io.proofware.check.Main`.
+
+The checker loads the model class only. It loads no class of the code under check and no binding,
+unless the model class refers to them. See
 [architecture.md §2](docs/architecture.md#border-checker-process).
 
 **Axiom ids.** When you name axiom ids, only those axioms get an entry. The verdict counts and the exit
 status cover only those axioms, and the report gives no sign of the selection. An id that is not an
-axiom of the theory stops the check with exit status 2.
+axiom of the model stops the check with exit status 2.
 
 **Act on the exit status.** No Maven goal of Proofware fails a build on a violation. Your build runs the
 checker and acts on its exit status.
@@ -422,7 +415,7 @@ The report starts with these lines, in this order:
 6. `result: N violated`, or `result: no violation found in this trace`.
 7. `result: unreliable, because the run had a recorder fault`, when the run had one.
 
-Then comes one entry per axiom, in the order of the theory file. NOT BOUND entries come last, after a
+Then comes one entry per axiom, in the order of the model. NOT BOUND entries come last, after a
 blank line.
 
 ### Verdicts
@@ -431,11 +424,10 @@ See the verdict terms in [domain_spec.md §2](docs/domain_spec.md#2-ubiquitous-l
 
 | Verdict | Meaning | What to do |
 |---|---|---|
-| VIOLATED | Some world has values under which the axiom is false. The entry names the test of the first such world, the values and the code location of each fact involved. | Fix the code, the theory or the binding. |
+| VIOLATED | Some world has values under which the axiom is false. The entry names the test of the first such world, the values and the code location of each fact involved. | Fix the code, the model or the binding. |
 | HELD | The premise was true in some world, and no violation was found in this trace. An axiom without a premise is HELD when it was evaluated in some world: `evaluated in N of M worlds`. | Nothing. HELD says nothing about runs that were not recorded. |
 | NOT EXERCISED | No world made the premise true. The entry names the first part of the premise that was never met. | Add a test that meets that part. |
-| NOT BOUND | The axiom uses a symbol the binding does not declare. The entry lists those symbols. | Bind the symbol, or check its spelling in the theory. |
-| NOT EVALUABLE | The formula cannot be read, or a variable has no determined sort. The entry gives the reason. | Fix the formula or the signature. |
+| NOT BOUND | The axiom uses a symbol the binding does not declare. The entry lists those symbols. | Bind the symbol, or check its spelling in the model. |
 
 ### Exit status
 
@@ -448,25 +440,83 @@ See the verdict terms in [domain_spec.md §2](docs/domain_spec.md#2-ubiquitous-l
 
 - Status 1 takes precedence over status 3. A report with a violation still prints the `unreliable` line
   when the run had a recorder fault.
-- Status 0 does not mean every axiom was checked. Read the NOT EXERCISED, NOT BOUND and NOT EVALUABLE
-  entries.
-- On a JDK older than 25, `java -jar` also ends with status 1. That status is not a verdict, and no
-  report is printed.
+- Status 0 does not mean every axiom was checked. Read the NOT EXERCISED and NOT BOUND entries.
+- On a JDK older than 25, `java` also ends with status 1. That status is not a verdict, and no report is
+  printed.
 
 Status 2 has these causes:
 
 - fewer than two arguments;
-- the theory file or the trace cannot be read, or a line of the trace is not a record, for example a
-  trace cut mid-line;
+- the model class cannot be loaded, has no `public static` method `model()`, or its `model()` throws,
+  returns null or returns no `Model`;
+- `Model.of` rejects the model (message: `the model is rejected: …`); see
+  [What `Model.of` rejects](#what-modelof-rejects);
+- the trace cannot be read, or a line of the trace is not a record, for example a trace cut mid-line;
 - the trace does not start with the bound symbols;
-- an identifier on two statements, or a `pred`, `func`, `const` or `def` name declared twice;
-- a name the binding declares that the theory does not, or that the theory defines by `def`;
+- a name the binding declares that the model does not, or that the model defines by `def`;
 - a fact with the wrong number of names;
-- an element of a sort the theory does not declare (message: `which the theory does not use`);
-- an axiom id on the command line that is not an axiom of the theory.
+- an element of a sort the model does not use (message: `which the model does not use`);
+- an axiom id on the command line that is not an axiom of the model.
 
 Status 3 has these causes: a probe that failed, a fact reported outside a world, a class that could not
 be instrumented, a function with two values in one world, or a trace that was not closed.
+
+### Example
+
+This is a check of the box office sample, the model of §1 and the binding of §2. The code under check
+is [BoxOffice.java](io.proofware.acceptance/src/main/java/io/proofware/acceptance/office/BoxOffice.java). Its
+`bookTogether` method holds a defect on purpose: it does not refuse a blocked seat.
+
+The verification run of §3 runs `BoxOfficeTest` and `BoxOfficeHuntTest` with the agent. The first lines of
+its trace:
+
+```text
+{"t":"bound","symbols":["Blocked","Issued","seatOf","guestOf","Cancelled"]}
+{"t":"world","w":1,"test":"BoxOfficeHuntTest#blockedSeatBookedTogether"}
+{"t":"fact","w":1,"seq":1,"p":"Blocked","a":["A1"],"at":"io.proofware.acceptance.office.BoxOffice.<init>:23"}
+{"t":"fact","w":1,"seq":2,"p":"Issued","a":["Ticket#1"],"at":"io.proofware.acceptance.office.BoxOffice.issue:66"}
+{"t":"fact","w":1,"seq":3,"p":"seatOf","a":["Ticket#1","A1"],"at":"io.proofware.acceptance.office.BoxOffice.issue:66"}
+```
+
+Run the checker on that trace:
+
+```sh
+java -cp <core jar>:io.proofware.acceptance/target/test-classes \
+     io.proofware.check.Main \
+     io.proofware.acceptance.office.OfficeModel \
+     io.proofware.acceptance/target/proofware/trace.jsonl
+```
+
+The report:
+
+```text
+trace: 6 worlds, 0 facts dropped outside a world, 0 probe failures
+bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled
+bound symbols never true in any world: Cancelled
+verdicts: 1 VIOLATED, 1 HELD, 1 NOT EXERCISED, 1 NOT BOUND
+result: 1 violated
+
+office.A1  HELD           premise true in 5 of 6 worlds
+office.A2  VIOLATED       in 1 of 6 worlds; first: BoxOfficeHuntTest#blockedSeatBookedTogether
+                          t=A1  s=2  k=Ticket#1
+                          Blocked at io.proofware.acceptance.office.BoxOffice.<init>:23
+                          Issued at io.proofware.acceptance.office.BoxOffice.issue:66
+office.A3  NOT EXERCISED  premise never true; first part never met: Cancelled(s1)
+
+office.A4  NOT BOUND      Refunded
+```
+
+The exit status is 1. Read it like this:
+
+- `office.A2` is VIOLATED. Seat `A1` is blocked, and `Ticket#1` was issued for it. The entry names the
+  test and the code location of each fact. This is the defect in `bookTogether`.
+- `office.A1` is HELD. Its premise was true in 5 worlds, and no violation was found in this trace.
+- `office.A3` is NOT EXERCISED. No test cancels the show, so `Cancelled(s1)` is never true.
+  `Cancelled` is also listed as a bound symbol never true in any world.
+- `office.A4` is NOT BOUND. The binding does not declare `Refunded`.
+
+To check one axiom only, add its id after the trace file: `… io.proofware.acceptance.office.OfficeModel
+<trace file> office.A2`.
 
 ---
 
@@ -525,16 +575,15 @@ A clean result is no wider than the run. See
 
 - **NOT EXERCISED.** No test met the named part of the premise. Write a fixture that meets it.
 - **NOT BOUND.** The binding does not declare a symbol the axiom uses. Either the binding lacks the
-  symbol, or the theory spells it differently. A NOT BOUND entry is not proof of a typo: the sample
+  symbol, or the model spells it differently. A NOT BOUND entry is not proof of a typo: the sample
   leaves `Refunded` unbound on purpose.
 - **Bound symbols never true.** The binding declares a symbol that no world made true. Suspect the
   binding, such as a wrong method or moment, or a missing fixture. An axiom whose premise needs that
   symbol is NOT EXERCISED, as `office.A3` is for `Cancelled`.
-- **NOT EVALUABLE.** Fix the formula or the sorts.
 - **Exit status 3, or the `unreliable` line.** Facts may be missing, and a missing fact reads as false.
   Fix the recorder faults first, then judge the verdicts.
-- **Missing entries.** Count the entries against the `A` statements of the theory. An ignored `A` line
-  has no entry.
+- **Missing entries.** Only the axioms passed to `Model.of` get an entry. An axiom constant left out of
+  that list is not checked.
 
 ---
 
@@ -550,60 +599,33 @@ A check tells you what a recorded run did, not what the code always does.
   what a run did not check: see [§7](#7-know-what-a-run-did-not-check). They do not change the exit
   status: it is 0 when no axiom is VIOLATED and the run had no recorder fault
   ([Exit status](#exit-status)). Your build may read the report and fail on them too.
-- **A theory is precise, not necessarily right.** An axiom that misstates the intended behaviour is
+- **A model is precise, not necessarily right.** An axiom that misstates the intended behaviour is
   checked exactly as written.
 - **A binding holds judgement.** It decides which event of the code makes a symbol true. A wrong binding
-  can hide a violation, or report one that the code does not have. Review it as you review a theory
-  statement.
+  can hide a violation, or report one that the code does not have. Review it as you review an axiom.
 - **The checker can be wrong too.** A check cannot certify the checker. Keep an independent conventional
   test that runs code with a known defect and expects VIOLATED. In the sample,
   [VerificationRunAcceptanceTest](io.proofware.acceptance/src/test/java/io/proofware/acceptance/office/VerificationRunAcceptanceTest.java)
   expects `office.A2` to be VIOLATED by the known defect in `BoxOffice.bookTogether`.
-- **Some lines are skipped without a message.** The checker ignores a line that is not a statement line
-  and a `V` line that matches no form. See
-  [What the checker does with a mistake](#what-the-checker-does-with-a-mistake) and the
-  [Pitfalls](#pitfalls) on malformed `V` lines, tags and spacing.
 
-Have the theory and the binding reviewed independently against the specification, by people or by
+Have the model and the binding reviewed independently against the specification, by people or by
 agents. Agreement among independent reviewers narrows how they can be read; it makes an error less
 probable, not impossible. Hunt fixtures that try to break an axiom ([§6](#6-hunt-for-a-violation)) raise
 confidence further.
 
 ## Pitfalls
 
-- **`¬P` is absence.** A fact the binding failed to report makes `¬P` true.
-- **A missing function value.** When a function has no fact for its arguments, both `=` and `≠` on it
+- **`not(P)` is absence.** A fact the binding failed to report makes `not(P)` true.
+- **A missing function value.** When a function has no fact for its arguments, both `eq` and `ne` on it
   are false.
-- **Function values are names.** A recorded value is text and a numeral is a number, so `price(k) = 5`
-  is always false.
-- **Numerals, `+`, `<` and `≤` work on states only.** A comparison of names with `<` or `≤` is false. A
-  variable compared only with numerals has no sort: give it a place in a fluent.
 - **Non-fluents are timeless within a world.** A fact recorded late still counts at earlier states.
 - **The states of a world.** A variable of sort `State` takes 0, the order of each fluent fact and the
   order of the world's last fact, not every order.
-- **A malformed `const` line.** This is the worst silent risk. A line such as `const vip: Seat`,
-  without the space before `:`, matches no form, so `vip` is not a constant. A tag at the end, as in
-  `const vip : Seat [X]`, has the same effect. In an axiom `vip` then becomes a quantified variable.
-  When the binding does not declare `vip`, the axiom gets a VIOLATED or a HELD for a different axiom
-  than the one written, where it should be NOT BOUND. Check `const` lines character by character.
-- **Other malformed `V` lines.** A `pred`, `func` or `def` line that does not match is ignored. An axiom
-  that uses the name is NOT BOUND, or the check stops with exit status 2 when the binding declares the
-  name. The same exit status 2 follows for a malformed `const` line whose name the binding declares. A
-  malformed `sort` line usually has no visible effect.
-- **A wrong separator can match a form.** `pred Issued ⊆ State x Ticket` with an ASCII `x` declares one
-  sort named `State x Ticket`. The axioms that use `Issued` become NOT EVALUABLE, and a violation can
-  disappear with exit status 0. `const vip; other : Seat` declares one constant named `vip; other`,
-  with the effect of a malformed `const` line.
-- **Tags.** Only leading tags are removed. `[FOL] [X]` with a space makes the axiom NOT EVALUABLE. A tag
-  at the start of a `V` body makes the line ignored; only `def ` may be followed by tags. A tag at the end
-  of a `V` line, after a space, makes the line ignored too. On a `pred` line with `⊆`, it becomes part of
-  the last sort name instead. Without a space, `pred P[X]` declares a predicate named `P[X]`.
-- **Spacing.** A tab or one space after the identifier makes the line ignored.
-- **Unsupported notation.** `P()`, `>`, `≥`, `∀x:S.` and ASCII operators such as `->` or `&` make the
-  axiom NOT EVALUABLE.
-- **An `∃` in a premise without parentheses** takes the whole implication. The axiom then has no premise
-  and can be HELD without being exercised.
-- **A name the binding declares that the theory does not** stops the check with exit status 2.
+- **An axiom without a premise.** When the formula under `forAll` is not an implication, the axiom has
+  no premise. It is HELD when it was evaluated in some world, whatever the facts of that world.
+  An `exists(x, a.implies(b))` has no premise; `exists(x, a).implies(b)` has one.
+- **A name the binding declares that the model does not** stops the check with exit status 2. The names
+  are compared with the second argument of each declaration, not with the Java field name.
 - **A failing probe** is a recorder fault, not a test failure. The code under check goes on as in a
   normal run.
 - **Arguments are read when the probe runs.** At return, a parameter the method assigned shows its last

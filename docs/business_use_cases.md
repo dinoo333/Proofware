@@ -74,25 +74,29 @@ between the model and the code fails the build.
 
 **Sequence diagram:** Not yet drawn.
 
-**Code:** (stale: names the theory file reader, which the Java DSL replaces) `io.proofware.theory.TheoryFile` (reads the signature and the axioms);
+**Code:** `io.proofware.model.Model` and `io.proofware.model.Dsl` (the model and its rejections);
 `io.proofware.trace.TraceReader` (reads the trace); `io.proofware.check.Checker` (gives each axiom its
-verdict); `io.proofware.check.Report` (the text of the result); `io.proofware.check.Main` (command line
-and exit status).
+verdict); `io.proofware.check.Report` (the text of the result); `io.proofware.check.Main` (loads the model
+class by name; command line and exit status).
 
 **Existing test coverage:**
 - One verdict per axiom: `CheckerTest#everyAxiomGetsExactlyOneVerdict`.
-- Named axioms only: not yet covered by a test that asserts which axioms get a verdict.
-  `MainTest#namedAxiomsOnlyAreChecked` asserts only the exit status and the error for an unknown
-  identifier.
+- Named axioms only: `CheckerTest#namedAxiomsGetOneVerdictEachAndNoOtherAxiomGetsOne`.
 - Test, values and code locations of a violation: `CheckerTest#violationNamesTestValuesAndCodeLocations`,
   `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`.
 - Failure signalled to the build: `MainTest#violationGivesExitStatusOne`,
   `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`.
-- Input that cannot be used (stale: cites theory file tests; no test yet for a model class that cannot
-  be loaded or a model rejected when built): `MainTest#unreadableTheoryFileGivesExitStatusTwo`,
-  `MainTest#malformedTraceGivesExitStatusTwo`, `CheckerTest#traceThatDoesNotFitTheTheoryIsRejected`.
-  `MainTest#missingArgumentsGiveExitStatusTwo` and `MainTest#namedAxiomsOnlyAreChecked` assert the exit
-  status 2 and the cause, but not that no verdict is printed.
+- Input that cannot be used: `MainTest#modelClassThatCannotBeLoadedGivesExitStatusTwo`,
+  `MainTest#classThatProvidesNoModelGivesExitStatusTwo`, `MainTest#rejectedModelGivesExitStatusTwo`,
+  `MainTest#modelUsingUndeclaredSymbolGivesExitStatusTwo`, `MainTest#malformedTraceGivesExitStatusTwo`,
+  `CheckerTest#traceThatDoesNotFitTheModelIsRejected`, `MainTest#namedAxiomsOnlyAreChecked`,
+  `MainTest#missingArgumentsGiveExitStatusTwo`.
+- Model rejected when built: `ModelTest#variableThatNoQuantifierBindsIsRejected`,
+  `ModelTest#oneLetterWithTwoSortsInOneAxiomIsRejected`,
+  `ModelTest#twoDeclarationsOrAxiomsWithOneIdentifierAreRejected`,
+  `ModelTest#twoSymbolsOrSortsWithOneNameAreRejected`, `ModelTest#nullPartIsRejected`,
+  `ModelTest#symbolAppliedToWrongArgumentsIsRejected`, `ModelTest#symbolTheModelDoesNotDeclareIsRejected`,
+  `MainTest#rejectedModelGivesExitStatusTwo`.
 
 ### Ship production code that carries no part of the product
 
@@ -152,11 +156,27 @@ Proofware's build.
 
 **Sequence diagram:** Not yet drawn.
 
-**Code:** Not yet written.
+**Code:** `io.proofware.selfcheck` in the test scope of `io.proofware.core`: `CheckerModel`,
+`CheckerBinding`, `NeverTrueReasons`, `SelfCheckPolicy`, `SelfCheckJudge`. The failsafe executions
+`self-check-record` and `self-check-judge` in `io.proofware.core/pom.xml`. `MainCodeTest`
+(`io.proofware.core/src/test/java/io/proofware/selfcheck/MainCodeTest.java`), test
+`mainCodeNamesNothingOfTheSelfCheck`.
 
-**Existing test coverage:** Not yet covered by a test. The known-defect test
-`VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture` already asserts VIOLATED; it is
-the intended independent test and must keep running in Proofware's build.
+**Existing test coverage:**
+- The self-check is wired: `SelfCheckJudge#traceIsTheRecordedRunOfTheCheckerTests`,
+  `CheckerBindingTest#everyProbedMethodExists`, `CheckerBindingTest#probedClassesAreCheckerClassesOnly`,
+  `CheckerBindingTest#boundSymbolsAreTheDeclaredSymbolsOfTheModel`.
+- Verdicts and inputs that fail the build: `SelfCheckPolicyTest#violatedAxiomFailsTheBuild`,
+  `SelfCheckPolicyTest#notBoundAxiomFailsTheBuild`, `SelfCheckPolicyTest#notExercisedAxiomFailsTheBuild`,
+  `SelfCheckPolicyTest#modelOrTraceThatCannotBeUsedFailsTheBuild`,
+  `SelfCheckPolicyTest#recorderFaultFailsTheBuild`,
+  `SelfCheckPolicyTest#neverTrueSymbolWithoutReasonFailsTheBuild`,
+  `SelfCheckPolicyTest#staleReasonFailsTheBuild`.
+- The build runs the self-check: `SelfCheckJudge#selfCheckFindsNothingThatFailsTheBuild`.
+- Known defect still VIOLATED: `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`.
+- The report of a self-check that fails nothing follows Hunt for a counterexample:
+  `SelfCheckJudge#selfCheckReportSaysOnlyThatNoViolationWasFoundInThisTrace`.
+- Main code holds nothing for the self-check: `MainCodeTest#mainCodeNamesNothingOfTheSelfCheck`.
 
 ---
 
@@ -208,9 +228,7 @@ that no assertion covers.
 
 **Sequence diagram:** Not yet drawn.
 
-**Code:** (stale: `Sorts` and `FormulaParser` serve the removed NOT EVALUABLE verdict and the theory
-file) `io.proofware.check.Checker`, `io.proofware.check.Report`, `io.proofware.theory.Sorts`,
-`io.proofware.theory.FormulaParser`.
+**Code:** `io.proofware.check.Checker`, `io.proofware.check.Report`.
 
 **Existing test coverage:**
 - NOT EXERCISED with the unmet part: `CheckerTest#unmetPremiseIsNotExercisedAndNamesTheUnmetPart`,
@@ -219,6 +237,3 @@ file) `io.proofware.check.Checker`, `io.proofware.check.Report`, `io.proofware.t
   `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
 - Bound symbol never true: `CheckerTest#boundSymbolThatWasNeverTrueIsNamed`,
   `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
-- (stale: the NOT EVALUABLE verdict is removed; the criterion these tests covered is gone) NOT
-  EVALUABLE with the reason: `CheckerTest#unreadableFormulaIsNotEvaluable`,
-  `CheckerTest#variableWithNoSortIsNotEvaluable`.

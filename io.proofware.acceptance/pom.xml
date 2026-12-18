@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.proofware</groupId>
+        <artifactId>io.proofware.parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>io.proofware.acceptance</artifactId>
+    <packaging>jar</packaging>
+    <name>Proofware Acceptance</name>
+    <description>A sample system with a known defect, checked end to end through the agent and the checker</description>
+
+    <properties>
+        <proofware.agent>${project.basedir}/../io.proofware.core/target/io.proofware.core-${project.version}.jar</proofware.agent>
+        <proofware.trace>${project.build.directory}/proofware/trace.jsonl</proofware.trace>
+        <failsafe.run.summary>${project.build.directory}/failsafe-reports/verification-run-summary.xml</failsafe.run.summary>
+        <failsafe.check.summary>${project.build.directory}/failsafe-reports/check-summary.xml</failsafe.check.summary>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.proofware</groupId>
+            <artifactId>io.proofware.core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Every test here needs the packaged agent, so none runs in the test phase. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <!-- 1. The sample's tests and hunt fixtures, with the agent attached. -->
+                    <execution>
+                        <id>verification-run</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/BoxOfficeTest.java</include>
+                                <include>**/BoxOfficeHuntTest.java</include>
+                            </includes>
+                            <argLine>-javaagent:${proofware.agent}=io.proofware.acceptance.office.OfficeBinding,${proofware.trace}</argLine>
+                            <summaryFile>${failsafe.run.summary}</summaryFile>
+                        </configuration>
+                    </execution>
+                    <!-- 2. The checker on the finished trace, without the agent. -->
+                    <execution>
+                        <id>check</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/VerificationRunAcceptanceTest.java</include>
+                            </includes>
+                            <systemPropertyVariables>
+                                <proofware.trace>${proofware.trace}</proofware.trace>
+                            </systemPropertyVariables>
+                            <summaryFile>${failsafe.check.summary}</summaryFile>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>verify</id>
+                        <goals>
+                            <goal>verify</goal>
+                        </goals>
+                        <configuration>
+                            <summaryFiles>
+                                <summaryFile>${failsafe.run.summary}</summaryFile>
+                                <summaryFile>${failsafe.check.summary}</summaryFile>
+                            </summaryFiles>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

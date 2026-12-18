@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.proofware</groupId>
+        <artifactId>io.proofware.parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>io.proofware.core</artifactId>
+    <packaging>jar</packaging>
+    <name>Proofware Core</name>
+    <description>The binding API, the Java agent and the checker, in one JAR</description>
+
+    <properties>
+        <maven.build.timestamp.format>yyyyMMdd-HHmmss-SSS</maven.build.timestamp.format>
+        <!-- One trace and one pair of summaries per build: nothing an earlier build left is judged or merged. -->
+        <selfcheck.trace>${project.build.directory}/selfcheck/trace-${maven.build.timestamp}.jsonl</selfcheck.trace>
+        <selfcheck.agent>${project.build.directory}/${project.build.finalName}.jar</selfcheck.agent>
+        <failsafe.record.summary>${project.build.directory}/failsafe-reports/self-check-record-summary-${maven.build.timestamp}.xml</failsafe.record.summary>
+        <failsafe.judge.summary>${project.build.directory}/failsafe-reports/self-check-judge-summary-${maven.build.timestamp}.xml</failsafe.judge.summary>
+    </properties>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Premain-Class>io.proofware.agent.Agent</Premain-Class>
+                            <Can-Retransform-Classes>true</Can-Retransform-Classes>
+                            <Main-Class>io.proofware.check.Main</Main-Class>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+            <!-- The self-check: it needs the packaged agent, so it runs after package. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <!-- 1. Every *Test of io.proofware.check, with the agent and the self-check's binding. -->
+                    <execution>
+                        <id>self-check-record</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>io/proofware/check/*Test.java</include>
+                            </includes>
+                            <argLine>-javaagent:${selfcheck.agent}=io.proofware.selfcheck.CheckerBinding,${selfcheck.trace}</argLine>
+                            <summaryFile>${failsafe.record.summary}</summaryFile>
+                        </configuration>
+                    </execution>
+                    <!-- 2. The checker of this build judges that trace against CheckerModel, without the agent. -->
+                    <execution>
+                        <id>self-check-judge</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>io/proofware/selfcheck/SelfCheckJudge.java</include>
+                            </includes>
+                            <systemPropertyVariables>
+                                <proofware.selfcheck.trace>${selfcheck.trace}</proofware.selfcheck.trace>
+                                <proofware.selfcheck.agent>${selfcheck.agent}</proofware.selfcheck.agent>
+                            </systemPropertyVariables>
+                            <summaryFile>${failsafe.judge.summary}</summaryFile>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>verify</id>
+                        <goals>
+                            <goal>verify</goal>
+                        </goals>
+                        <configuration>
+                            <summaryFiles>
+                                <summaryFile>${failsafe.record.summary}</summaryFile>
+                                <summaryFile>${failsafe.judge.summary}</summaryFile>
+                            </summaryFiles>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

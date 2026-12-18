@@ -1,0 +1,81 @@
+package io.proofware.model;
+
+import static io.proofware.model.Dsl.STATE;
+import static io.proofware.model.Dsl.and;
+import static io.proofware.model.Dsl.axiom;
+import static io.proofware.model.Dsl.constant;
+import static io.proofware.model.Dsl.exists;
+import static io.proofware.model.Dsl.func;
+import static io.proofware.model.Dsl.lt;
+import static io.proofware.model.Dsl.not;
+import static io.proofware.model.Dsl.or;
+import static io.proofware.model.Dsl.pred;
+import static io.proofware.model.Dsl.sort;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class DslTest {
+  private interface Seat {}
+
+  private interface Ticket {}
+
+  private static final Sort<Seat> SEAT = sort("t.V1", "Seat");
+  private static final Sort<Ticket> TICKET = sort("t.V2", "Ticket");
+  private static final Pred0 CANCELLED = pred("t.V3", "Cancelled");
+  private static final Pred1<Seat> BLOCKED = pred("t.V4", "Blocked", SEAT);
+  private static final Pred2<State, Ticket> ISSUED = pred("t.V5", "Issued", STATE, TICKET);
+  private static final Func1<Ticket, Seat> SEAT_OF = func("t.V6", "seatOf", TICKET, SEAT);
+  private static final Const<Seat> FRONT = constant("t.V7", "front", SEAT);
+  private static final Var<State> S = STATE.var("s");
+  private static final Var<State> S2 = STATE.var("s2");
+  private static final Var<Ticket> K = TICKET.var("k");
+  private static final Var<Seat> T = SEAT.var("t");
+
+  @Test
+  void conjunctionAndDisjunctionAreFlattened() {
+    Formula a = BLOCKED.of(T);
+    Formula b = ISSUED.of(S, K);
+    Formula c = CANCELLED;
+
+    assertThat(a.and(b).and(c)).isEqualTo(and(a, b, c)).isEqualTo(a.and(b.and(c)))
+        .isEqualTo(new Formula.And(List.of(a, b, c)));
+    assertThat(a.or(b).or(c)).isEqualTo(or(a, b, c))
+        .isEqualTo(new Formula.Or(List.of(a, b, c)));
+    assertThat(a.or(b).and(c)).isEqualTo(new Formula.And(List.of(or(a, b), c)));
+  }
+
+  @Test
+  void comparisonsAndFunctionsBuildTheirTree() {
+    Formula differs = SEAT_OF.of(K).ne(T);
+    Formula before = lt(S, S2);
+
+    assertThat(differs).isEqualTo(new Formula.Comparison(Formula.Operator.NE,
+        new AppliedFunction<Seat>(SEAT_OF, List.of(K)), T));
+    assertThat(before).isEqualTo(new Formula.Comparison(Formula.Operator.LT, S, S2));
+    assertThat(SEAT_OF.of(K).eq(FRONT).text()).isEqualTo("seatOf(k) = front");
+    assertThat(differs.text()).isEqualTo("seatOf(k) ≠ t");
+    assertThat(before.text()).isEqualTo("s < s2");
+  }
+
+  @Test
+  void textRendersTheFormulaWithTheParenthesesItNeeds() {
+    Formula formula = BLOCKED.of(T).and(ISSUED.of(S, K)).and(not(CANCELLED.or(lt(S, S2))))
+        .implies(exists(K, not(SEAT_OF.of(K).eq(T))));
+
+    assertThat(formula.text()).isEqualTo(
+        "Blocked(t) ∧ Issued(s,k) ∧ ¬(Cancelled ∨ s < s2) → (∃k. ¬(seatOf(k) = t))");
+  }
+
+  @Test
+  void axiomWrapsItsFormulaInItsLeadingUniversalQuantifier() {
+    Axiom axiom = axiom("t.A1").forAll(S, K, T)
+        .holds(BLOCKED.of(T).and(ISSUED.of(S, K)).implies(SEAT_OF.of(K).ne(T)))
+        .gloss("No ticket is issued for a blocked seat.");
+
+    assertThat(axiom.forAll()).containsExactly(S, K, T);
+    assertThat(axiom.text()).isEqualTo("∀s,k,t. Blocked(t) ∧ Issued(s,k) → seatOf(k) ≠ t");
+    assertThat(axiom.gloss()).isEqualTo("No ticket is issued for a blocked seat.");
+  }
+}
