@@ -12,5 +12,11 @@ Run independent agents with the following scopes:
 
 If any FAIL → work is NOT done.
 
+## MANDATORY: Delegation handshake
+Every agent here is delegated per CLAUDE.md "Negotiation", Delegation: it gets the goal and the
+agreed Fixed and Firm items verbatim, answers them before work, reports each Flex variation, and
+stops without choosing when it would touch a Firm or Fixed item. The top-level session checks the
+result against the positions table and the files before `/verify`.
+
 ## MANDATORY: 
 The coding agent follows its instructions in code.md exactly. The professor agent follows its instructions in professor.md exactly.

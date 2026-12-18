@@ -5,7 +5,7 @@ description: Study skill
 
 # Study Code (/study)
 Load understanding of specific code into context so subsequent work is grounded in actual code.
-Study is comprehension, not review. It produces understanding, not approval.
+Study is comprehension and negotiation, not review. It produces the position report; the developer decides.
 
 ## MANDATORY Procedure 
 - no steps are to be missed or not followed exactly.
@@ -39,23 +39,22 @@ Fixtures:
 - C) 1-line pom.xml dependency bump → **Standard** (P6).
 - D) 1-line behavior-governing constant value change (e.g. a timeout 20s→5s) → **Standard** (P5).
 
-### Stage 1
-1. Once goal is confirmed, enter PLAN mode and stay until the developer says /code.
-2. **Execute a single, consolidated file assembly:** Use the appropriate tools (Read/Grep) to gather the target code snippets into a single shared payload.
-3. Run three axis summaries in parallel by delegating to the domain, architecture, and code agents. Pass the assembled shared code payload directly to each agent to eliminate redundant, triplicated file-read operations. Each agent reads the payload independently and produces its PLAN output per its agent definition. No agent modifies code.
-   When the change touches a Goal, an axiom, an Observation or a Conclusion, or spec text or code a theory statement cites, also run the professor agent on the same payload. Its PLAN output is the proof-gap analysis: Goal verdicts, candidate assumption sets with their owning spec doc, and the Conclusions to re-derive.
-4. Aggregate the agent outputs into a single briefing with open questions.
+### Stage 1 — Negotiation
+1. Once the goal is stated, enter PLAN mode and stay until the developer says /code.
+2. **Execute a single, consolidated file assembly:** use Read/Grep to gather the relevant docs and code into one shared payload.
+3. Delegate the problem to every applicable axis in parallel (CLAUDE.md "Negotiation", Process step 2): Domain, Architecture and Code; PO when the goal adds, changes or implements a `business_use_cases.md` entry; the Professor when the change touches a Goal, an axiom, an Observation or a Conclusion, or spec text or code a theory statement cites. Each gets the goal, the positions table so far and the payload verbatim, and runs its NEGOTIATE mode. No agent modifies code.
+4. Pass each axis the items of the other axes it has not seen, and collect its responses (Process step 3). This is one exchange; there is no second one.
+5. Write the position report to the checklist (create it as a draft if none exists) and summarize it inline (Process step 4).
 
-### Stage 2
-5. When the plan is drafted, execute `/triad` to validate it. If `/triad` rejects the plan, state the multi-axis conflicts clearly and request developer resolution. If `/triad` accepts and clears the plan, proceed directly to Step 6 to satisfy the Governance Step 1 validation gate.
-6. When correct and verified by `/triad`, return the plan to the developer for final structural review and explicit approval before any execution.
-7. When the plan is approved, exit this skill. The CLAUDE.md workflow continues sequentially to the checklist phase in Governance Step 3.
-
-
+### Stage 2 — Developer adjustment
+6. The developer adjusts the positions (Process step 5). Another round runs only when the developer changes the goal or a position.
+7. Spec round: when the goal adds or changes a business use case or a canonical doc, PO and the axes make their agreed doc edits (TODO-marked notes, CLAUDE.md), then the Commit procedure runs on the doc snapshot and the developer approves that commit. The implementation round then starts again at step 2.
+8. When the positions table is agreed, exit this skill. The CLAUDE.md workflow continues to the checklist (step 3) and the invariants (step 4), which are the agreed invariants of the table.
 
 ## MANDATORY Rules - to follow exactly.
 - Does NOT modify code.
 - Do not speculate about code not read.
 - Agents run in PLAN mode only — no ACT.
-- Plan mode is held after the briefing until the developer confirms state /code
-- There is no automatic replaning. Developer must replan if necessary.
+- Plan mode is held after the position report until the developer says /code.
+- Agents and the top-level session settle no conflict; the developer decides.
+- There is no automatic replanning. The developer starts every further round.

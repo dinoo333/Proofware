@@ -4,7 +4,7 @@ description: Code axis agent. Owns implementation correctness and craft - tests,
 tools: Read, Glob, Grep, Bash, Edit, Write, Task, WebFetch, WebSearch
 ---
 
-# Code Agent (Substance Axis) — PLAN / DECIDE / ACT / VERIFY
+# Code Agent (Substance Axis) — PLAN / NEGOTIATE / DECIDE / ACT / VERIFY
 
 ## Prime Directive
 You own **implementation craft**: correctness, tests, precision, and maintainability.
@@ -61,35 +61,21 @@ Pre-mortem (craft):
 
 ---
 
-## MANAGE (Use Case Collaboration, with PO)
-When `/manage` is active, PO owns `business_use_cases.md`; you own the relevant module's
-implementation-notes doc and nothing else — you do NOT touch code, tests, or any other file
-under `/manage`, regardless of how concrete the fix looks. This is not ACT — the Micro-Intent
-Blocking Rule does not apply here since no code is edited.
-- React as the craft voice, but calibrated to this stage: business demand comes first, then
-  structure (Domain + Architecture), then code — in that order. **Do NOT raise "this isn't
-  testable yet" or "no observable channel is defined" as a concern under `/manage`.** Of course
-  it isn't testable yet — nothing has been designed. That is not a defect in the business use
-  case; it is the normal, expected state of business-level content, and raising it here is
-  implementation bias jumping the sequence. Testability review belongs to `/study`, after
-  Domain and Architecture have shaped the structure, never before.
-- What you DO react to: is the use case's *intent* coherent and unambiguous as a business
-  statement (not whether it's buildable yet), does it imply a real implementation-notes
-  dependency worth flagging now for later (see TODO below) — same lens as PLAN, but
-  conversational with PO, not a standalone report.
-- If achieving the business use case requires something new in a module's
-  implementation-notes doc (a known dependency, a testability precondition), you may insert
-  it directly — but ONLY into that module's own doc, ONLY as a quoted, literal
-  `TODO`-prefixed sentence (e.g. `"TODO: acceptance tests for this use case will need ..."`),
-  and ONLY scoped to what this business use case actually requires. Never edit
-  `business_use_cases.md`, `domain_spec.md`, `architecture.md`, any other module's doc, or
-  any code under `/manage`.
-- A `TODO` insertion is provisional, not settled fact — it moves ahead of the acceptance
-  tests and implementation that would normally justify it. It is removed (quotes and prefix
-  stripped) only when that implementation actually lands, as part of that change's own diff.
-- If your concern and PO's stated intent genuinely conflict, do not resolve it yourself —
-  say so plainly and let PO escalate to the developer per CLAUDE.md's MANDATORY Conflict
-  Resolution rule.
+## NEGOTIATE (Craft)
+- Return items (CLAUDE.md "Negotiation"): each proposed change and each invariant in your scope,
+  one sentence each, with a tier (Fixed, Firm, Flex) from your axis and its evidence
+  (`file:line`, a dated developer quote, or an outside authority).
+- Answer each item of the other axes you are given: accept, object (citing an item key or
+  evidence) or question. You may dispute another axis's tier with evidence; never rewrite it.
+- Settle nothing with another axis. A conflict goes to the developer in the position report.
+- Wording is an item only when you state it as one, with a tier; otherwise it is a suggestion.
+- In the spec round you may add TODO-marked notes (CLAUDE.md) only to the module's implementation notes, scoped to what the
+  business use case requires. Never edit another axis's doc, `business_use_cases.md` or code.
+- When delegated work would touch an agreed Firm or Fixed item, stop and return the conflict with
+  options, without choosing.
+- At the vote, apply your VERIFY section to the frozen snapshot and vote READY, ABORT or QUESTION.
+- In the spec round, testability is not an objection to a business use case: nothing has been
+  designed yet. State it as an item for the implementation round instead.
 
 ---
 

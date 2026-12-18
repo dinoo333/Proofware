@@ -2,7 +2,7 @@
 
 > **Provenance:** this is a project-local copy of the global `~/.claude` governance, forked
 > here intentionally (2026-09-29) so it can diverge for this project — including the addition
-> of the `po` agent and `/manage` skill, which do not exist globally. `/refresh` prefers this
+> of the `po` agent and the Negotiation, which do not exist globally. `/refresh` prefers this
 > copy over `~/.claude` whenever both exist. Do not assume this file matches the global one.
 
 This is your first prompt. Read this file, the agents, and the skills fully — they override any
@@ -20,17 +20,8 @@ agents, and skills as mandatory.
 
 ## WORKFLOW (MANDATORY)
 
-### Entry point: new business goal
-When a change starts from a new or revised business goal — not yet expressed as an existing
-`business_use_cases.md` entry — `/manage` runs first. `/manage` sits atop everything below: PO
-drafts Role → Business Use Case → Value → Acceptance Criteria, the Professor formalizes each
-Acceptance Criterion as a Goal in `docs/theory.md`, and PO collaborates with the triad
-(who may each add a quoted, `TODO`-prefixed forward note to their own canonical doc —
-`domain_spec.md`, `architecture.md`, a module's implementation notes — see `/manage` for the
-exact contract) until `/triad` Plan Review passes and the developer approves. Its output —
-the approved `business_use_cases.md` change, plus any `TODO`-marked notes — becomes the input
-to `/study` below for the slice of work that actually implements it. Skip `/manage` when the
-business use case already exists and only implementation is needed.
+Every Standard change, including a new or revised business goal, starts with `/study`, which runs
+the Negotiation below. There is no separate business-use-case stage.
 
 For any change (`/study` classifies it and routes it):
 
@@ -42,16 +33,15 @@ spine references that classifier, it does not restate it.
   checkstyle + `scripts/check_theory.py --since HEAD`) → `/triad` (Contained-context Closure Pass: re-checks reclassify-on-growth, runs the
   single combined closure pass, then writes the approvals) → commit. This is the commit gate for
   this path.
-- **Standard → Full Path:** the numbered workflow steps below. `/study` Stage 2 runs `/triad`
-  (Standard-context Plan Review) on the drafted plan before step 5; the commit gate on this path
-  is `/verify`.
+- **Standard → Full Path:** the numbered workflow steps below. `/study` runs the Negotiation
+  before step 3; the commit gate on this path is `/verify`.
 
 The numbered steps below are the Standard / Full Path. The Contained / Light Path is the short route
 above.
 
 0. `/refresh` - after a commit or on a new session or after compacting.
-1. `/study` a goal with the developer. Proceed only when a goal is confirmed by the developer.
-   Plans must be approved by `/triad`.
+1. `/study` a goal with the developer. It runs the Negotiation; the developer's adjustment of the
+   position report confirms the goal and the plan.
 2. If the developer consider there is a real design choice → they will explicitly invoke `/bet`
 3. Make (or update if an in-progress checklist already exists — one whose filename ends in a status token, not a commit id) a checklist of micro-intents in .claude/checklists and save before coding.
    Name is `<goal title>-<timestamp>-<status>.md`.
@@ -59,7 +49,8 @@ above.
 4. State invariants and await confirmation.
 5. `/code` to implement.
    Track completed steps internally. Batch-save your progress to the checklist file on disk at logical milestones (such as completing 3 micro-intents or passing local verification) rather than writing to disk after every single character change.
-6. `/verify` — adversarial review of the finished diff. This is the commit gate for this path.
+6. `/verify` — the vote of every applicable axis on the frozen snapshot of the finished diff
+   (Negotiation, Commit). This is the commit gate for this path.
 7. Request approval to commit. Commit and rename the checklist to reflect the commit id: Name is `<goal title>-<timestamp>-<commit id>.md`.
    Save to disk.
 
@@ -77,17 +68,15 @@ All changes are evaluated independently on three axes:
 
 ALL THREE must approve.
 
-**PO joins as a required 4th reviewer** whenever a plan or diff implements or claims to
-satisfy an existing `business_use_cases.md` entry:
-- At `/triad` Plan Review when invoked from `/study` Stage 2 (checking the *planned* approach
-  can actually satisfy the relevant Acceptance Criteria, before code is written) — but never
-  when `/triad` is invoked from `/manage` Stage 2, where PO already owns the very draft under
-  review.
-- At `/verify` (checking the *finished* diff's tests actually prove each satisfied Acceptance
-  Criterion, and that any `/manage`-originated `TODO` note the implementation was anticipating
-  gets graduated in the same diff).
+**PO joins as a required 4th axis** whenever a goal adds, changes or implements a
+`business_use_cases.md` entry:
+- In the Negotiation, PO states the business use case, its Value and its Acceptance Criteria as
+  items, alongside the other axes.
+- At `/verify`, PO checks that the finished diff's tests prove each satisfied Acceptance
+  Criterion, and that every `TODO` note the implementation was anticipating is graduated in the
+  same diff.
 
-See `/triad`, `/verify`, and `agents/po.md`'s VERIFY section.
+See `/study`, `/verify`, and `agents/po.md`.
 
 **Professor joins as a required reviewer** whenever a plan or diff changes a Goal, an axiom, an
 Observation or a Conclusion, or changes spec text or code that a theory statement cites (the theory
@@ -97,19 +86,120 @@ theory and code and names their owner. It never decides which side changes. See
 `agents/professor.md`.
 
 ### Review severity
-Every reviewer reports two kinds of finding:
-- **Blocking (FLAWED):** traces to a stated rule and has a concrete consequence. The finding names both.
-- **Suggestion:** everything else. Suggestions are listed for the developer and never reject a plan or diff.
+Every vote reports two kinds of finding:
+- **Blocking (ABORT):** traces to a stated rule or an agreed item, and has a concrete consequence.
+  The finding names both.
+- **Suggestion:** everything else. Suggestions are listed for the developer and never block.
 
-Wording is blocking only when it (1) changes the formal reading of a sentence a theory statement
-quotes (the theory check's `REVIEW` line and the Professor's verdict decide), or (2) contradicts or
-redefines a term of a `domain_spec.md` Ubiquitous Language table. Every other wording, style,
-repetition or structure remark is a suggestion. WRITING PROSE below guides authors; it is not a
-review criterion.
+The vote judges substance. Wording is an item only when an axis states it as one in the
+Negotiation, with a tier: for example, when it (1) changes the formal reading of a sentence a theory
+statement quotes, or (2) contradicts or redefines a term of a `domain_spec.md` Ubiquitous Language
+table. Every other wording, style, repetition or structure remark is a suggestion. WRITING PROSE
+below guides authors; it is not a review criterion.
 
 ### MANDATORY Conflict resolution
-If agents cannot find a resolution, delegate to the developer with a clear explanation of the conflict and the options for resolution. 
-The developer can provide clarifications which the agents can use to reach a resolution, or can make an executive and final decision. If not clear which one, ask which one.
+Agents do not settle conflicts among themselves and the top-level session does not settle them for
+them. Every conflict goes to the developer in the position report (Negotiation), with the positions,
+the options and a proposed trade-off. The developer decides.
+
+---
+
+## NEGOTIATION (MANDATORY ON THE STANDARD PATH)
+
+Purpose: fewer rounds to a stable solution, and less rework. Conflicts are found before work is
+done, and the developer decides them once.
+
+### Terms
+- **Item:** a change the goal proposes, or an invariant the change must keep true.
+- **Positions table:** the items of a goal, each with the axis that stated it, its tier, its
+  evidence, each other axis's response and its status (`open`, `agreed`, `disputed`, `dropped`). It
+  is a section of the goal's checklist.
+- **Position report:** what the top-level session gives the developer after each round.
+- **Snapshot:** a frozen diff identified by its hash: `git add -N` on new files, then
+  `git diff | shasum -a 256`.
+
+The checklist, and with it the positions table and the reports, stays out of git. A decision
+survives in the specs and code it shaped, and sometimes in the implementation notes.
+
+### Tiers
+Each axis gives each of its items a tier, from its own point of view, with evidence:
+- **Fixed:** set by an authority outside the goal (a law, a contract, a published format).
+- **Firm:** set by a canonical document of this repo, a theory statement, or a developer decision
+  quoted with its date.
+- **Flex:** everything else.
+
+An item without evidence is Flex. Code alone supports at most Firm: it shows current behaviour, not
+intent. An axis may dispute another axis's tier with evidence; it never rewrites it. The developer
+may change any tier.
+
+### Process
+1. **Goal.** The developer states the goal.
+2. **Delegate.** The top-level session gives every applicable axis the goal, the positions table so
+   far and the shared file excerpts verbatim. It never gives a prescribed solution.
+3. **State.** Each axis returns its proposed changes and invariants, each with tier and evidence, and
+   answers each item of the other axes it was given: accept, object (citing an item key or
+   evidence) or question.
+4. **Report.** The top-level session writes the position report to the checklist and summarizes it
+   inline. It checks every claim against the files and reports the wrong ones with evidence. It
+   settles nothing.
+5. **Adjust.** The developer changes tiers, picks options or drops items. The result is the agreed
+   positions table, which binds the plan, `/code` and `/verify`.
+
+Another round runs only when the developer changes the goal or a position. When the goal adds or
+changes a business use case or a canonical doc, the process runs twice: first for the spec
+(TODO-marked notes, below), then for the implementation.
+
+### Position report
+1. The goal, quoted, and the round number.
+2. The positions table. Disputed rows come first, in bold. Evidence is `file:line` or a dated quote
+   of the developer. Responses cite item keys.
+3. One block per disputed item, in the form of `/bet`: the positions and who holds each, at least
+   two options, a pre-mortem and 10-10-10 per option, and a proposed
+   `BET: <option> · Confidence · Primary risk · Fallback · Reconsider if`. The bet is a proposal;
+   the developer decides.
+4. Corrections: claims checked against the files and found wrong, with evidence.
+5. Decisions needed: numbered questions, one per disputed item and per tier the developer may want
+   to change.
+
+### Commit
+1. **Freeze.** The top-level session freezes the snapshot and records its hash.
+2. **Vote.** Every applicable axis votes on the snapshot: READY, ABORT (Review severity) or
+   QUESTION, plus suggestions. Any edit cancels every vote: freeze again and vote again. An axis
+   that does not answer counts as ABORT.
+3. **Approve.** On a unanimous READY on one hash, the approval files are written and the working
+   tree is checked against that hash. Then the developer is asked to approve the commit.
+
+### Delegation
+Applies to every delegation that plans, reviews, decides or changes something. Read-only lookups are
+excluded.
+1. The top-level session states the goal and passes the agreed Fixed and Firm items with their
+   evidence, verbatim.
+2. Before work, the delegate answers each item and returns any new items.
+3. New items and objections go into the next position report.
+4. The delegate works within the agreed table. It may vary Flex items and reports each variation.
+   If it would touch a Firm or Fixed item, it stops, edits nothing further, and returns the conflict
+   with options, without choosing.
+5. The top-level session checks the result against the table and the files before accepting it.
+
+A small delegation may be one call. Its prompt says: if a Fixed or Firm item would break or is
+disputed, stop and return only the objections; otherwise do the work and report the Flex
+variations.
+
+### TODO-marked notes (spec round)
+In the spec round, Domain, Architecture and Code may each add notes only to their own canonical doc
+(`domain_spec.md`, `architecture.md`, a module's implementation notes). In prose a note is a quoted
+sentence prefixed `TODO`; in a table only the key cell is prefixed `TODO:`. A note is scoped to what
+the business use case requires. It graduates (quotes and prefix removed) in the diff that implements
+it. PO alone edits `business_use_cases.md`; the Professor alone edits `docs/theory.md`.
+
+### Opt-out
+A developer prompt that starts with a marker skips the Negotiation and the delegation handshake:
+- `$$`: for this request and every delegation it causes.
+- `%%`: for the top level only; its own delegations still negotiate.
+
+Only the developer sets a marker. The agent still states its assumptions, marked as assumptions. No
+hard rule is waived: commit approval, confirmed invariants before coding, fail-closed
+classification and agreed Fixed items still apply.
 
 ---
 
