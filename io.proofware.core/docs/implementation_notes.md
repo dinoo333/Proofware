@@ -78,3 +78,17 @@
 - No self-check fact is read from the verdict it checks: inputs come from the arguments of
   `Checker.check`, `HasVerdict` from the return of `Checker.judge`, `PremiseTrue` and `Valued` from
   `Evaluation.holds`.
+- "TODO: acceptance tests for the machine report will need to parse the written file and compare
+  it, field by field, with the text `Report` of the same run (recorder faults, never-true bound
+  symbols, verdict counts, one entry per axiom), for one run each with exit 0, 1 and 3 and for a
+  named-axioms run. Every test that finds a file will need to assert the outcome it states equals
+  the return value of `Main.run`, exit 2 included. The exit-2 tests will need to cover both catch
+  blocks of `Main.run` (`IOException`; `TraceFormatException | CheckInputException`): the file
+  states the cause and no verdict. The place to write the file is optional. Tests will need to
+  assert that no file is written and the exit status is unchanged when no place is given, for one
+  run each with exit 0, 1, 3 and 2, the usage branch for missing arguments included."
+- "TODO: a run whose machine report cannot be written will need tests that it reports the cause and
+  ends with the status of precedence 2 > 1 > 4 > 3 > 0: 2 when the input cannot be used, 1 with an
+  axiom VIOLATED, 4 otherwise, recorder fault or not. They will need to assert a reader cannot take
+  a file left by an earlier run, or a partly written file, for this run's result. `Main`'s class
+  javadoc lists the exit statuses and will need 4."
