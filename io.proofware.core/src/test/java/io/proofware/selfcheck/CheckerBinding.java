@@ -19,7 +19,8 @@ import java.util.Set;
 /**
  * Binds the symbols of {@link CheckerModel} to events of the checker.
  *
- * <p>A world is one check: one call of {@code Main.run}, or one call of the three-argument
+ * <p>A world is one check: one call of the six-argument {@code Main.run}, which every run of the
+ * command line passes once, or one call of the three-argument
  * {@code Checker.check} outside {@code Main.run}. The inputs of a check are read from the
  * arguments of {@code Checker.check}; a verdict from the return of {@code Checker.judge};
  * {@code PremiseTrue} and {@code Valued} from {@code Evaluation.holds}, the evaluator one layer
@@ -35,7 +36,7 @@ public final class CheckerBinding implements Binding {
   static final List<String> SYMBOLS = List.of("violated", "held", "notExercised", "notBound",
       "InModel", "NamesAxioms", "Named", "HasVerdict", "HasPremise", "PremiseTrue", "Checkable",
       "Valued", "Reported", "Printed", "SaysUnreliable", "RecorderFaulted", "Bound", "HadFact",
-      "NamedNeverTrue", "Exit0", "Exit1", "Exit2", "Exit3");
+      "NamedNeverTrue", "Exit0", "Exit1", "Exit2", "Exit3", "Exit4");
 
   /** The axiom {@code Checker.judge} is judging on this thread. */
   private static final ThreadLocal<Judged> JUDGED = new ThreadLocal<>();
@@ -47,8 +48,15 @@ public final class CheckerBinding implements Binding {
   public void bind(Probes probes) {
     probes.symbols(SYMBOLS.toArray(String[]::new));
 
-    probes.onEnter(MAIN, "run", (call, facts) -> open(facts));
+    probes.onEnter(MAIN, "run", (call, facts) -> {
+      if (call.args().length == 6) {
+        open(facts);
+      }
+    });
     probes.onReturn(MAIN, "run", (call, facts) -> {
+      if (call.args().length != 6) {
+        return;
+      }
       int status = (Integer) call.result();
       if (status == 0) {
         facts.fact("Exit0");
@@ -58,6 +66,8 @@ public final class CheckerBinding implements Binding {
         facts.fact("Exit2");
       } else if (status == 3) {
         facts.fact("Exit3");
+      } else if (status == 4) {
+        facts.fact("Exit4");
       }
     });
 

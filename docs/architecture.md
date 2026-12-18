@@ -32,7 +32,7 @@ graph TD
     Run -->|writes| Trace[("Trace file")]
     Trace -->|read by| Check
     ModelClass["Model class (developer's test code)"] -->|loaded by name| Check
-    Check -->|report, exit status| Build["Developer / build"]
+    Check -->|report, machine report, exit status| Build["Developer / build"]
 ```
 
 ### Border: Verification JVM
@@ -45,7 +45,9 @@ methods, and leaves it only through the trace file.
 
 Description: A JVM started on the checker's command line with a model class, a trace file and optional
 axiom ids. It loads exactly one class of the project, the named model class, and no class of the code under
-check and no binding. It answers with a report and an exit status.
+check and no binding. It answers with a report on the output stream, a machine report file under
+`target/proofware-reports` in its working directory, the path of that file on the error stream, and an
+exit status.
 
 ---
 
@@ -153,7 +155,7 @@ Scenarios:
 ### Use Case: Check a Trace
 
 Description: The checker loads the model class and builds its model, reads the trace, rebuilds the worlds,
-and evaluates every axiom in every world. It writes one report and ends with a status the build can act on.
+and evaluates every axiom in every world. It writes one report, as text and as a machine report, and ends with a status the build can act on.
 
 Scenarios:
 - Scenario 1: a model class and a trace are given, then every axiom gets exactly one verdict: VIOLATED,
@@ -173,16 +175,17 @@ Scenarios:
   - Alternate scenario 1e: axiom ids are given with the model class and the trace, then each named axiom
     gets exactly one verdict and no other axiom gets one.
 - Scenario 2: the check ends, then the exit status is 1 when an axiom is VIOLATED, 3 when no axiom is
-  VIOLATED and the trace holds a recorder fault, and 0 only when no axiom is VIOLATED and the trace holds no
-  recorder fault.
+  VIOLATED, the machine report was written and the trace holds a recorder fault, and 0 only when no axiom is
+  VIOLATED, the machine report was written and the trace holds no recorder fault. Alternate scenario 4b
+  gives the status when the machine report cannot be written.
 - Scenario 3: the input cannot be used, for example the model class cannot be loaded or does not provide a
   model, the model cannot be evaluated (such as a variable no quantifier binds, one letter bound with two
   sorts in one axiom, or two symbols or two axioms with one identifier), the trace cannot be read, a given
   axiom id is not in the model, or the trace reports a symbol the model does not declare, then the cause is
   reported, no verdict is given, and the exit status is 2.
-- "TODO: Scenario 4: the check ends, then the checker also writes the Report as a machine report, to a new file for this run under its working directory, which holds what the Report holds and the exit status. Earlier machine reports are kept. The checker prints the path of the file it wrote on the error stream; when it prints none, the run wrote no machine report. A reader never takes a machine report from another run, or one partly written, for the result of this run."
-  - "TODO: Alternate scenario 4a: the input cannot be used, arguments missing included, then the machine report states the cause and gives no verdict."
-  - "TODO: Alternate scenario 4b: the machine report cannot be written, then the cause is reported on the error stream and the exit status is 4, unless an axiom is VIOLATED, when it is 1, or the input cannot be used, when it is 2. The order of precedence is 1 or 2, then 4, 3, 0."
+- Scenario 4: the check ends, then the checker also writes the Report as a machine report, to a new file for this run under its working directory, which holds what the Report holds and the exit status. Earlier machine reports are kept. The checker prints the path of the file it wrote on the error stream; when it prints none, the run wrote no machine report. A reader never takes a machine report from another run, or one partly written, for the result of this run.
+  - Alternate scenario 4a: the input cannot be used, arguments missing included, then the machine report states the cause and gives no verdict.
+  - Alternate scenario 4b: the machine report cannot be written, then the cause is reported on the error stream and the exit status is 4, unless an axiom is VIOLATED, when it is 1, or the input cannot be used, when it is 2. The order of precedence is 1 or 2, then 4, 3, 0.
 
 ---
 

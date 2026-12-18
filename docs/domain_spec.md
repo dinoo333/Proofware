@@ -73,8 +73,8 @@ Proofware is a checker of recorded runs against a model; it is not any of the fo
 | Violation | A recorded disagreement between the model and the code | Checking | A world and an assignment of the variables under which an axiom is false |
 | Premise | The condition of an axiom | Checking | The left side of the implication under the leading universal quantifiers of an axiom; an axiom without one has no premise |
 | Report | What the checker tells the user | Checking | Whether the trace was closed; the count of worlds, and when the trace was closed, of facts dropped outside a world and of probe failures; the recorder faults; the bound symbols; the bound symbols never true; the count of each verdict; whether a violation was found and whether the result is unreliable; one entry per axiom that gets a verdict, with its detail |
-| TODO: Machine report | A second form of the Report, written for a build, CI or a Verifier's tool to read | Checking | The checker writes one for every check, unless it cannot be written. It holds everything the Report holds, gives each axiom the same verdict and states the exit status of the check. When the input of the check cannot be used, it states the cause and gives no verdict. When it cannot be written, the checker reports the cause and ends with the exit status that the Exit status entry gives. A reader never takes a machine report of another run, or one partly written, for the result of this run |
-| TODO: Exit status | The number the checker ends with, which tells the build the outcome of a check | Checking | 1 when an axiom is VIOLATED, with or without a recorder fault, and whether or not the machine report could be written; 2 when the input of the check cannot be used, and then no verdict is given; 4 when the input can be used, no axiom is VIOLATED and the machine report could not be written; 3 when the input can be used, no axiom is VIOLATED, the machine report was written and the trace holds a recorder fault; 0 when the input can be used, no axiom is VIOLATED, the machine report was written and the trace holds no recorder fault |
+| Machine report | A second form of the Report, written for a build, CI or a Verifier's tool to read | Checking | The checker writes one for every check, unless it cannot be written. It holds everything the Report holds, gives each axiom the same verdict and states the exit status of the check. When the input of the check cannot be used, it states the cause and gives no verdict. When it cannot be written, the checker reports the cause and ends with the exit status that the Exit status entry gives. A reader never takes a machine report of another run, or one partly written, for the result of this run |
+| Exit status | The number the checker ends with, which tells the build the outcome of a check | Checking | 1 when an axiom is VIOLATED, with or without a recorder fault, and whether or not the machine report could be written; 2 when the input of the check cannot be used, and then no verdict is given; 4 when the input can be used, no axiom is VIOLATED and the machine report could not be written; 3 when the input can be used, no axiom is VIOLATED, the machine report was written and the trace holds a recorder fault; 0 when the input can be used, no axiom is VIOLATED, the machine report was written and the trace holds no recorder fault |
 | Hunt fixture | A test written to break an axiom | Verification | A test that drives the code and asserts nothing; the checker judges the run |
 
 ### Commands
@@ -83,8 +83,8 @@ Proofware is a checker of recorded runs against a model; it is not any of the fo
 - **Open a world:** make the world of a key object current for the reporting thread.
 - **Report a fact:** state that a bound symbol holds for the named individuals in the current world.
 - **Report an element:** add a named individual to a sort of the current world.
-- **Check a trace:** give every axiom of a model its verdict over a trace. When identifiers of axioms
-  are named, only the named axioms get a verdict.
+- **Check a trace:** give every axiom of a model its verdict over a trace, and write the Report as text
+  and as a machine report. When identifiers of axioms are named, only the named axioms get a verdict.
 
 ### Domain Events
 

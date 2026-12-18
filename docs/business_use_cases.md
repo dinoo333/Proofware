@@ -93,8 +93,7 @@ check from the checker's output.
 **Code:** `io.proofware.model.Model` and `io.proofware.model.Dsl` (the model and its rejections);
 `io.proofware.trace.TraceReader` (reads the trace); `io.proofware.check.Checker` (gives each axiom its
 verdict); `io.proofware.check.Report` (the text of the result); `io.proofware.check.Main` (loads the model
-class by name; command line and exit status).
-The machine report: not yet built.
+class by name; command line and exit status); `io.proofware.check.MachineReport` (the machine report).
 
 **Existing test coverage:**
 - One verdict per axiom: `CheckerTest#everyAxiomGetsExactlyOneVerdict`.
@@ -114,9 +113,26 @@ The machine report: not yet built.
   `ModelTest#twoSymbolsOrSortsWithOneNameAreRejected`, `ModelTest#nullPartIsRejected`,
   `ModelTest#symbolAppliedToWrongArgumentsIsRejected`, `ModelTest#symbolTheModelDoesNotDeclareIsRejected`,
   `MainTest#rejectedModelGivesExitStatusTwo`.
-- Machine report, its content, its outcome, its written cause, a machine report that cannot be
-  written, a machine report of another run or partly written and finding this run's machine report:
-  Not yet covered by a test.
+- Machine report with everything the text holds, the same verdicts and the outcome:
+  `MainTest#machineReportOfCleanRunHoldsTheReportAndExitStatusZero`,
+  `MainTest#machineReportOfViolationHoldsTheReportAndExitStatusOne`,
+  `MainTest#machineReportOfRecorderFaultHoldsTheReportAndExitStatusThree`,
+  `MainTest#machineReportOfAnUnclosedTraceHoldsTheReportAndExitStatusOne`,
+  `MainTest#machineReportOfNamedAxiomsHoldsOnlyTheirVerdicts`,
+  `MainTest#machineReportKeepsRecorderFaultsApartFromViolations`,
+  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`.
+- Machine report of input that cannot be used: `MainTest#machineReportOfUnusableInputStatesTheCauseAndNoVerdict`.
+- Machine report that cannot be written: `MainTest#unwritableMachineReportOfUnusableInputGivesExitStatusTwo`,
+  `MainTest#unwritableMachineReportOfViolationGivesExitStatusOne`,
+  `MainTest#unwritableMachineReportOfRecorderFaultGivesExitStatusFour`,
+  `MainTest#unwritableMachineReportOfCleanRunGivesExitStatusFour`,
+  `MainTest#workingDirectoryHoldingLineBreakGivesExitStatusFour`.
+- Machine report of an earlier run or partly written: `MainTest#unwritableMachineReportOfCleanRunGivesExitStatusFour`
+  (the earlier report is unchanged and no path is printed), `MainTest#partlyWrittenReportNeverHasReportName`.
+- Finding this run's machine report from the checker's output: `MainTest#nameIsUtcTimeWithMillisAndPid`,
+  `MainTest#twoPidsInOneMillisecondGiveTwoFiles`,
+  `MainTest#twoReportsInOneMillisecondAndOneDirectoryGetTwoNames`,
+  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`.
 
 ### Ship production code that carries no part of the product
 

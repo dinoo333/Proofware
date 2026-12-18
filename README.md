@@ -19,7 +19,8 @@ The full list is in [domain_spec.md §1](docs/domain_spec.md#explicit-non-goals)
 1. **Verification run.** You start the test JVM with the agent and your binding. The test runner drives
    the code. The agent records the events the binding names and writes them as facts to a trace file.
 2. **Check.** After that JVM has ended, the checker runs in a separate process. It loads the model class,
-   reads the trace, prints a report and ends with an exit status.
+   reads the trace, prints a report, writes it as a machine report under
+   `target/proofware-reports`, prints that file's path on stderr and ends with an exit status.
 
 The two halves never run together. They meet only in the trace file. The border diagram is in
 [architecture.md §2](docs/architecture.md#2-architectural-borders).
@@ -66,7 +67,8 @@ After the build, run the checker on the trace the sample left behind:
     io.proofware.acceptance/target/proofware/trace.jsonl
 ```
 
-It prints this report and ends with exit status 1. The line numbers `:23` and `:66` depend on the
+It prints this report, writes the machine report and prints its path on stderr, and ends with exit
+status 1. The line numbers `:23` and `:66` depend on the
 source, and the name `Ticket#1` on the order the tests run.
 
 ```text

@@ -88,8 +88,11 @@ public final class CheckerModel {
   public static final Pred0 Exit2 = pred("pw.V19", "Exit2");
   /** Exit status 3. */
   public static final Pred0 Exit3 = pred("pw.V20", "Exit3");
+  /** Exit status 4: the machine report could not be written. */
+  public static final Pred0 Exit4 = pred("pw.V36", "Exit4");
   /** The check ran from the command line and ended with an exit status. */
-  public static final Def0 Exited = def("pw.V21", "Exited", or(Exit0, Exit1, Exit2, Exit3));
+  public static final Def0 Exited =
+      def("pw.V21", "Exited", or(Exit0, Exit1, Exit2, Exit3, Exit4));
 
   private static final Var<AxiomId> a = Axiom.var("a");
   private static final Var<VerdictLabel> v = Verdict.var("v");
@@ -146,19 +149,24 @@ public final class CheckerModel {
 
   public static final Axiom cleanCheckExitsWithZero = axiom("pw.A5")
       .holds(Reported.and(Exited).and(not(exists(a, HasVerdict.of(a, violated))))
-          .and(not(RecorderFaulted)).implies(Exit0))
+          .and(not(RecorderFaulted)).implies(Exit0.or(Exit4)))
       .gloss("A command-line check with a report, no VIOLATED verdict and no recorder fault ends "
-          + "with exit status 0.");
+          + "with exit status 0, or 4 when the machine report could not be written.");
 
   public static final Axiom faultedCheckExitsWithThree = axiom("pw.A6")
       .holds(Reported.and(Exited).and(not(exists(a, HasVerdict.of(a, violated))))
-          .and(RecorderFaulted).implies(Exit3))
+          .and(RecorderFaulted).implies(Exit3.or(Exit4)))
       .gloss("A command-line check with a report, no VIOLATED verdict and a recorder fault ends "
-          + "with exit status 3.");
+          + "with exit status 3, or 4 when the machine report could not be written.");
 
   public static final Axiom noReportExitsWithTwo = axiom("pw.A7")
       .holds(Exited.and(not(Reported)).implies(Exit2))
       .gloss("A command-line check that produces no report ends with exit status 2.");
+
+  public static final Axiom exitFourNeedsAReportWithoutViolation = axiom("pw.A19")
+      .holds(Exit4.implies(Reported.and(not(exists(a, HasVerdict.of(a, violated))))))
+      .gloss("A check that ends with exit status 4 produced its report and gave no VIOLATED "
+          + "verdict.");
 
   public static final Axiom exitTwoGivesNoVerdict = axiom("pw.A8").forAll(a, v)
       .holds(Exit2.implies(not(HasVerdict.of(a, v))))
@@ -181,11 +189,12 @@ public final class CheckerModel {
         List.of(Axiom, Verdict, Symbol, violated, held, notExercised, notBound, InModel,
             NamesAxioms, Named, HasVerdict, HasPremise, PremiseTrue, Checkable, Valued, Reported,
             Printed, SaysUnreliable, RecorderFaulted, Bound, HadFact, NamedNeverTrue, Exit0,
-            Exit1, Exit2, Exit3, Exited, Selected),
+            Exit1, Exit2, Exit3, Exit4, Exited, Selected),
         List.of(everyAxiomGetsAVerdict, onlyNamedAxiomsGetAVerdict, noAxiomHasTwoVerdicts,
             heldNeedsATruePremise, heldWithoutPremiseNeedsValues, unvaluedAxiomIsNotExercised,
             unmetPremiseIsNotExercised, unboundAxiomIsNotBound, violationExitsWithOne,
             cleanCheckExitsWithZero, faultedCheckExitsWithThree, noReportExitsWithTwo,
+            exitFourNeedsAReportWithoutViolation,
             exitTwoGivesNoVerdict, faultedReportSaysUnreliable, neverTrueSymbolIsNamed));
   }
 }

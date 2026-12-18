@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -79,7 +80,7 @@ class VerificationRunAcceptanceTest {
   }
 
   @Test
-  void checkerSignalsTheViolationToTheBuild() {
+  void checkerSignalsTheViolationToTheBuild() throws IOException {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     ByteArrayOutputStream err = new ByteArrayOutputStream();
 
@@ -91,7 +92,15 @@ class VerificationRunAcceptanceTest {
     assertThat(out.toString(StandardCharsets.UTF_8))
         .contains("verdicts: 1 VIOLATED, 1 HELD, 1 NOT EXERCISED, 1 NOT BOUND\n")
         .contains("result: 1 violated\n");
-    assertThat(err.toString(StandardCharsets.UTF_8)).isEmpty();
+    List<String> lines = err.toString(StandardCharsets.UTF_8).lines().toList();
+    assertThat(lines).hasSize(1);
+    assertThat(lines.getFirst()).startsWith("machine report: ");
+    Path written = Path.of(lines.getFirst().substring("machine report: ".length()));
+    assertThat(written).isAbsolute().isRegularFile()
+        .hasParent(Path.of("target/proofware-reports").toAbsolutePath());
+    assertThat(written.getFileName().toString()).endsWith("-report.csv");
+    assertThat(Files.readString(written)).startsWith("exit status,1\n")
+        .contains("verdict count,NOT EXERCISED,1\n").contains("violation found,true\n");
   }
 
   @Test

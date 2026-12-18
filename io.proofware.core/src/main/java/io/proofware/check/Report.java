@@ -67,6 +67,31 @@ public final class Report {
     return faults;
   }
 
+  /** Returns true when the trace was closed. */
+  boolean closed() {
+    return closed;
+  }
+
+  /** Returns the count of facts dropped outside a world. */
+  int dropped() {
+    return dropped;
+  }
+
+  /** Returns the count of probe failures. */
+  int probeFailures() {
+    return probeFailures;
+  }
+
+  /** Returns the bound symbols the trace declares. */
+  List<String> bound() {
+    return bound;
+  }
+
+  /** Returns the number of entries with {@code verdict}. */
+  long count(Verdict verdict) {
+    return entries.stream().filter(entry -> entry.verdict() == verdict).count();
+  }
+
   /** Returns the bound symbols that no world ever made true. */
   public List<String> neverTrue() {
     return neverTrue;
@@ -85,10 +110,6 @@ public final class Report {
    */
   public boolean unreliable() {
     return !closed || dropped > 0 || probeFailures > 0 || !faults.isEmpty();
-  }
-
-  private long count(Verdict verdict) {
-    return entries.stream().filter(entry -> entry.verdict() == verdict).count();
   }
 
   /** Returns the report as text. */

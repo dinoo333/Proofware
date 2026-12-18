@@ -29,7 +29,8 @@
   next one fails until `clean`. Status: open.
 - Residual coupling of the self-check to checker internals. Status: accepted, guarded.
   - `CheckerBinding` names private methods: `Checker.judge`, `Evaluation.holds`, plus `Main.run`,
-    `Checker.check` and `Report.text`. A rename makes `CheckerBindingTest#everyProbedMethodExists`
+    `Checker.check` and `Report.text`. It opens a world only on the six-argument `Main.run`, which
+    every run passes once; it records `Exit0` to `Exit4` from its return. A rename makes `CheckerBindingTest#everyProbedMethodExists`
     fail, and the symbols it reported become never true or NOT BOUND, which the policy fails.
   - `Checker.judge` must have one overload: its entry probe reads argument 0 as an `Axiom`.
   - `PremiseTrue` is the top-level `Evaluation.holds` returning true for the last premise conjunct.
@@ -51,6 +52,9 @@
   `io.proofware.theory`, which is deleted with its tests. `Checker.check` takes a `Model`. `Main`
   takes `<model class> <trace file> [axiom id ...]`. The NOT EVALUABLE verdict is removed. The
   self-check runs in core's build.
+- 2026-12-18 / Code agent: The checker writes a machine report for every run and prints its path on
+  the error stream; exit status 4 means it could not be written. The self-check model gains `Exit4`
+  and pw.A19; pw.A5 and pw.A6 allow 4.
 
 ## 5 AI Invariants: correctness, precision, testability
 
@@ -78,40 +82,34 @@
 - No self-check fact is read from the verdict it checks: inputs come from the arguments of
   `Checker.check`, `HasVerdict` from the return of `Checker.judge`, `PremiseTrue` and `Valued` from
   `Evaluation.holds`.
-- "TODO: every run of `Main.run` writes a machine report, a CSV file at
-  `target/proofware-reports/<yyyyMMdd-HHmmssSSS>-<pid>-report.csv`. `target` is resolved against
-  the working directory of the JVM, the time is UTC and the pid is the JVM's process id. There is no
-  option for another place. Earlier reports are kept. In a field, a comma is written `\,`, a
-  backslash `\\` and a line break as an escape. Tests will need a package-private entry with the
-  base directory, the clock and the pid as parameters, so that they write into a `@TempDir` and know
-  the file name. Without it, `MainTest`, `VerificationRunAcceptanceTest` and the self-check's
-  recorded run each leave files in the module's `target`. A test will need to assert the name from a
-  fixed clock and pid, and that two runs in one millisecond with two pids give two files."
-- "TODO: after the machine report is in place under its final name, the checker prints one line on
-  the error stream: `machine report: <absolute path>`. It is the last line on the error stream, so on
-  exit 2 it follows the cause. Cause lines begin with `proofware: ` or `usage: ` (`Main.java` 46, 58
-  and 61), so a tool tells the path line by its prefix. A tool takes that path. When no such line is
-  printed, the run wrote no report. The text report on the output stream is unchanged. Tests will
-  need to assert the line's form and that it is last. Tests that assert the error stream exactly will
-  need the path line: `MainTest` lines 154, 227, 244 and 256, and
-  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`, which asserts it is empty."
-- "TODO: acceptance tests for the machine report will need to read the file at the printed path and
-  compare it, field by field, with `Report.text()` of the same run (trace closed or not, worlds,
-  facts dropped, probe failures, recorder faults, bound symbols, bound symbols never true, verdict
-  counts, one entry per axiom with its detail lines), for one run each with exit 0, 1 and 3 and for
-  a named-axioms run. Every such test will need to assert the printed path is the one file the run
-  added and the status it states equals the return value of `Main.run`. The exit-2 tests will need
-  one run for each catch block of `Main.run` (`IOException`; `TraceFormatException |
-  CheckInputException`) and one for missing arguments: each file states the cause, status 2 and no
-  verdict. A unit test will need fields holding a comma, a backslash and a line break to read back
-  unchanged."
-- "TODO: partial-file guard: the writer writes to a temporary name in the same directory that does
-  not end in `-report.csv`, then moves it to its final name with `ATOMIC_MOVE`. Only then is the path
-  printed, so a printed path never names a partial file. The time and pid in the name keep names
-  unique; the move does not, because on POSIX it can replace an existing file. Any failure around
-  writing (directory not creatable, write, move) prints no path, puts the cause on the error stream
-  and ends with the status of precedence 2 > 1 > 4 > 3 > 0. Tests will need one run each with input
-  unusable (2), an axiom VIOLATED (1), a recorder fault (4) and a clean run (4), each with a report
-  of an earlier run already in the directory. Each will need to assert that no path is printed, no
-  temporary file is left and the earlier report is unchanged. `Main`'s class javadoc lists the exit
-  statuses and will need 4."
+- Every run of `Main.run` writes one machine report, a CSV file at
+  `target/proofware-reports/<yyyyMMdd-HHmmssSSS>-<pid>-report.csv`, through `MachineReport`.
+  `target` is resolved against the working directory of the JVM, the time is UTC and the pid is the
+  JVM's process id. There is no option for another place. Earlier reports are kept. In a field, a
+  comma is written `\,`, a backslash `\\`, a line feed `\n` and a carriage return `\r`.
+  `MainTest#fieldsHoldingCommaBackslashAndLineBreaksReadBackUnchanged` reads them back unchanged.
+- The public `Main.run(args, out, err)` calls the package-private
+  `Main.run(args, out, err, base, clock, pid)`. `MainTest` calls the second one with a `@TempDir`, a
+  fixed clock and a fixed pid, so it knows each file name. `VerificationRunAcceptanceTest` calls the
+  public one and leaves a file in the acceptance module's `target`.
+- Names are unique: the pid separates JVMs, and within one JVM `MachineReport` keeps, under a lock,
+  the last millisecond it used per reports directory and uses one past it when the clock has not
+  moved on. The time in a name can therefore be a few milliseconds later than the clock.
+  `MainTest#twoPidsInOneMillisecondGiveTwoFiles` and
+  `MainTest#twoReportsInOneMillisecondAndOneDirectoryGetTwoNames` assert it.
+- Partial-file guard: `MachineReport.write` writes to a temporary file in the reports directory whose
+  name does not end in `-report.csv`, then moves it to its final name with `ATOMIC_MOVE`, and removes
+  the temporary file when any step fails. Only after the move does `Main` print the last line on the
+  error stream, `machine report: <absolute path>`. Cause lines begin with `proofware: ` or `usage: `,
+  so a tool tells the path line by its prefix. When no such line is printed, the run wrote no report.
+  The text report on the output stream is unchanged. `MainTest#partlyWrittenReportNeverHasReportName`
+  asserts the guard.
+- One method, `Main.status`, decides the exit status after the write, in the precedence
+  2 > 1 > 4 > 3 > 0. A write failure (directory not creatable, write, move, a path holding a line
+  break) is caught apart from the exit-2 catches, prints
+  `proofware: cannot write the machine report: <cause>`, prints no path and gives
+  `MACHINE_REPORT_NOT_WRITTEN` (4) unless 2 or 1 applies. The status a file states is therefore
+  0, 1, 2 or 3. `MainTest`'s `unwritableMachineReport*` tests make the move fail with an earlier
+  report in the directory and assert the status, no path line, no temporary file and the earlier
+  report kept; `MainTest#unwritableMachineReportOfCleanRunGivesExitStatusFour` asserts it is
+  byte-identical.

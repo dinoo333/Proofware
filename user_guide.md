@@ -437,6 +437,9 @@ See the verdict terms in [domain_spec.md §2](docs/domain_spec.md#2-ubiquitous-l
 | 1 | At least one axiom is VIOLATED. |
 | 2 | The check stopped before any verdict. The cause is printed to stderr. |
 | 3 | No axiom is VIOLATED, and the run had a recorder fault. |
+| 4 | The input can be used, no axiom is VIOLATED, and the machine report could not be written. The cause is printed to stderr. |
+
+The precedence is 2, then 1, then 4, then 3, then 0.
 
 - Status 1 takes precedence over status 3. A report with a violation still prints the `unreliable` line
   when the run had a recorder fault.
@@ -460,6 +463,44 @@ Status 2 has these causes:
 
 Status 3 has these causes: a probe that failed, a fact reported outside a world, a class that could not
 be instrumented, a function with two values in one world, or a trace that was not closed.
+
+### Machine report
+
+Every run of the checker writes the report a second time, as a machine report for a build, CI or a tool.
+
+- **Place.** `target/proofware-reports/<yyyyMMdd-HHmmssSSS>-<pid>-report.csv`. `target` is in the working
+  directory of the checker. The time is UTC, and the pid is the checker's process id. No option changes the
+  place. Earlier reports are kept; `mvn clean` removes them.
+- **Path.** After the file is in place, the last line on stderr is `machine report: <absolute path>`. Read
+  the report of this run from that path. When no such line is printed, the run wrote no machine report.
+  Cause lines begin with `usage: ` or `proofware: `.
+- **Partial files.** The checker writes a temporary file whose name does not end in `-report.csv`, then
+  renames it atomically. A file named `*-report.csv` is therefore complete.
+- **Write failure.** When the file cannot be written, stderr gets
+  `proofware: cannot write the machine report: <cause>`, no path is printed and the exit status follows the
+  table above. A working directory whose path holds a line break is such a failure.
+
+Each line is one row, and the first field names the row:
+
+| Row | Fields after the name |
+|---|---|
+| `exit status` | the exit status: 0, 1, 2 or 3 |
+| `cause` | the cause printed on stderr; only on status 2, which has no other row |
+| `trace` | `closed` or `not closed` |
+| `worlds` | the count of worlds |
+| `facts dropped outside a world` | the count; only when the trace was closed |
+| `probe failures` | the count; only when the trace was closed |
+| `recorder fault` | one fault; one row each |
+| `bound symbol` | one bound symbol; one row each |
+| `bound symbol never true` | one symbol; one row each |
+| `verdict count` | a verdict, as `VIOLATED`, `HELD`, `NOT EXERCISED` or `NOT BOUND`, and its count |
+| `violation found` | `true` or `false` |
+| `result unreliable` | `true` or `false` |
+| `axiom` | the axiom id, its verdict and its detail lines, one field each; one row per axiom, in model order |
+
+The file is UTF-8. It is not RFC 4180 CSV: no field is quoted. Fields are separated by `,` and rows end with
+a line feed. Within a field, a comma is written `\,`, a backslash `\\`, a line feed `\n` and a carriage
+return `\r`. To read a field, take each `\` together with the next character.
 
 ### Example
 
