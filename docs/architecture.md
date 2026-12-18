@@ -180,10 +180,9 @@ Scenarios:
   sorts in one axiom, or two symbols or two axioms with one identifier), the trace cannot be read, a given
   axiom id is not in the model, or the trace reports a symbol the model does not declare, then the cause is
   reported, no verdict is given, and the exit status is 2.
-- "TODO: Scenario 4: the check ends and a place to write the machine report was given, then the checker also writes the Report as a machine report, which holds what the Report holds and the exit status. A reader never takes a machine report from another run, or one partly written, for the result of this run."
-  - "TODO: Alternate scenario 4a: the input cannot be used, then the machine report states the cause and gives no verdict."
-  - "TODO: Alternate scenario 4b: no place to write the machine report was given, then none is written and the exit status alone signals the outcome."
-  - "TODO: Alternate scenario 4c: the machine report cannot be written, then the cause is reported and the exit status is 4, unless an axiom is VIOLATED, when it is 1, or the input cannot be used, when it is 2. The order of precedence is 1 or 2, then 4, 3, 0."
+- "TODO: Scenario 4: the check ends, then the checker also writes the Report as a machine report, to a new file for this run under its working directory, which holds what the Report holds and the exit status. Earlier machine reports are kept. The checker prints the path of the file it wrote on the error stream; when it prints none, the run wrote no machine report. A reader never takes a machine report from another run, or one partly written, for the result of this run."
+  - "TODO: Alternate scenario 4a: the input cannot be used, arguments missing included, then the machine report states the cause and gives no verdict."
+  - "TODO: Alternate scenario 4b: the machine report cannot be written, then the cause is reported on the error stream and the exit status is 4, unless an axiom is VIOLATED, when it is 1, or the input cannot be used, when it is 2. The order of precedence is 1 or 2, then 4, 3, 0."
 
 ---
 

@@ -72,16 +72,12 @@ check from the checker's output.
   or an axiom identifier the model does not hold, when the checker runs, then it reports the cause and gives no verdict.
 - Given a model the checker cannot evaluate, such as one with a variable that no quantifier binds or two
   axioms with one identifier, when the checker builds the model, then it is rejected as input that cannot be used and no verdict is given.
-- Given a model class, the trace of a verification run and a place to write the machine report, when
-  the checker ends, then it writes the report in two forms: as text and as a machine report. The
-  machine report holds everything the text holds, gives each axiom that gets a verdict the same verdict
-  and states the outcome the checker signals to the build.
-- Given the input of the check cannot be used and a place to write the machine report was given, when
-  the checker ends, then the machine report is still written, states the cause and the outcome the
-  checker signals to the build, and gives no verdict.
-- Given no place to write the machine report was given, when the checker ends, then no machine report
-  is written, and the text report and the signal to the build are as the other criteria of this use
-  case state.
+- Given a model class and the trace of a verification run, when the checker ends, then it writes the
+  report in two forms: as text and as a machine report. The machine report holds everything the text
+  holds, gives each axiom that gets a verdict the same verdict and states the outcome the checker
+  signals to the build.
+- Given the input of the check cannot be used, when the checker ends, then the machine report is still
+  written, states the cause and the outcome the checker signals to the build, and gives no verdict.
 - Given the machine report cannot be written, when the checker ends, then it reports the cause and
   signals failure to the build, even if the check found no violation. When the check found a violation,
   the checker signals the violation. When the input of the check cannot be used, the checker signals
@@ -89,6 +85,8 @@ check from the checker's output.
   signal from every other signal of the checker.
 - Given a machine report left by an earlier run, or a machine report only partly written, when the
   checker ends, then no reader can take it for the result of this run.
+- Given the checker wrote a machine report, when it ends, then a reader finds that machine report from
+  the checker's output, even when other checks write machine reports at the same time.
 
 **Sequence diagram:** Not yet drawn.
 
@@ -117,8 +115,8 @@ The machine report: not yet built.
   `ModelTest#symbolAppliedToWrongArgumentsIsRejected`, `ModelTest#symbolTheModelDoesNotDeclareIsRejected`,
   `MainTest#rejectedModelGivesExitStatusTwo`.
 - Machine report, its content, its outcome, its written cause, a machine report that cannot be
-  written, a machine report of another run or partly written and no place given: Not yet covered by a
-  test.
+  written, a machine report of another run or partly written and finding this run's machine report:
+  Not yet covered by a test.
 
 ### Ship production code that carries no part of the product
 

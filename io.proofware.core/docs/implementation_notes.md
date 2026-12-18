@@ -78,17 +78,40 @@
 - No self-check fact is read from the verdict it checks: inputs come from the arguments of
   `Checker.check`, `HasVerdict` from the return of `Checker.judge`, `PremiseTrue` and `Valued` from
   `Evaluation.holds`.
-- "TODO: acceptance tests for the machine report will need to parse the written file and compare
-  it, field by field, with the text `Report` of the same run (recorder faults, never-true bound
-  symbols, verdict counts, one entry per axiom), for one run each with exit 0, 1 and 3 and for a
-  named-axioms run. Every test that finds a file will need to assert the outcome it states equals
-  the return value of `Main.run`, exit 2 included. The exit-2 tests will need to cover both catch
-  blocks of `Main.run` (`IOException`; `TraceFormatException | CheckInputException`): the file
-  states the cause and no verdict. The place to write the file is optional. Tests will need to
-  assert that no file is written and the exit status is unchanged when no place is given, for one
-  run each with exit 0, 1, 3 and 2, the usage branch for missing arguments included."
-- "TODO: a run whose machine report cannot be written will need tests that it reports the cause and
-  ends with the status of precedence 2 > 1 > 4 > 3 > 0: 2 when the input cannot be used, 1 with an
-  axiom VIOLATED, 4 otherwise, recorder fault or not. They will need to assert a reader cannot take
-  a file left by an earlier run, or a partly written file, for this run's result. `Main`'s class
-  javadoc lists the exit statuses and will need 4."
+- "TODO: every run of `Main.run` writes a machine report, a CSV file at
+  `target/proofware-reports/<yyyyMMdd-HHmmssSSS>-<pid>-report.csv`. `target` is resolved against
+  the working directory of the JVM, the time is UTC and the pid is the JVM's process id. There is no
+  option for another place. Earlier reports are kept. In a field, a comma is written `\,`, a
+  backslash `\\` and a line break as an escape. Tests will need a package-private entry with the
+  base directory, the clock and the pid as parameters, so that they write into a `@TempDir` and know
+  the file name. Without it, `MainTest`, `VerificationRunAcceptanceTest` and the self-check's
+  recorded run each leave files in the module's `target`. A test will need to assert the name from a
+  fixed clock and pid, and that two runs in one millisecond with two pids give two files."
+- "TODO: after the machine report is in place under its final name, the checker prints one line on
+  the error stream: `machine report: <absolute path>`. It is the last line on the error stream, so on
+  exit 2 it follows the cause. Cause lines begin with `proofware: ` or `usage: ` (`Main.java` 46, 58
+  and 61), so a tool tells the path line by its prefix. A tool takes that path. When no such line is
+  printed, the run wrote no report. The text report on the output stream is unchanged. Tests will
+  need to assert the line's form and that it is last. Tests that assert the error stream exactly will
+  need the path line: `MainTest` lines 154, 227, 244 and 256, and
+  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`, which asserts it is empty."
+- "TODO: acceptance tests for the machine report will need to read the file at the printed path and
+  compare it, field by field, with `Report.text()` of the same run (trace closed or not, worlds,
+  facts dropped, probe failures, recorder faults, bound symbols, bound symbols never true, verdict
+  counts, one entry per axiom with its detail lines), for one run each with exit 0, 1 and 3 and for
+  a named-axioms run. Every such test will need to assert the printed path is the one file the run
+  added and the status it states equals the return value of `Main.run`. The exit-2 tests will need
+  one run for each catch block of `Main.run` (`IOException`; `TraceFormatException |
+  CheckInputException`) and one for missing arguments: each file states the cause, status 2 and no
+  verdict. A unit test will need fields holding a comma, a backslash and a line break to read back
+  unchanged."
+- "TODO: partial-file guard: the writer writes to a temporary name in the same directory that does
+  not end in `-report.csv`, then moves it to its final name with `ATOMIC_MOVE`. Only then is the path
+  printed, so a printed path never names a partial file. The time and pid in the name keep names
+  unique; the move does not, because on POSIX it can replace an existing file. Any failure around
+  writing (directory not creatable, write, move) prints no path, puts the cause on the error stream
+  and ends with the status of precedence 2 > 1 > 4 > 3 > 0. Tests will need one run each with input
+  unusable (2), an axiom VIOLATED (1), a recorder fault (4) and a clean run (4), each with a report
+  of an earlier run already in the directory. Each will need to assert that no path is printed, no
+  temporary file is left and the earlier report is unchanged. `Main`'s class javadoc lists the exit
+  statuses and will need 4."
