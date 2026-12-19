@@ -107,13 +107,13 @@ Description: The checker, its report and its command line. A closed leaf: nothin
 
 Description: A sample system with a known defect, its model class, its binding and its fixtures. It uses
 the product as a project would: in test scope, through the model DSL, the agent and the checker.
-"TODO A second sample system may be added; each sample has its own model class, binding and fixtures."
-"TODO Each acceptance recording (run-defect, run-clean, run-faulty) runs with the packaged core JAR as the
+Each acceptance recording (run-defect, run-clean, run-faulty) runs with the packaged core JAR as the
 agent and writes its own trace, named with a timestamp; no two scenarios with conflicting verdicts share a
-trace."
-"TODO The checker runs in the test JVM through its command-line entry point. A child JVM, started on the
+trace.
+The checker runs in the test JVM through its command-line entry point. A child JVM, started on the
 test classpath with the agent path the pom gives, is used only to observe an exit status, a working
-directory, several JVMs or the start of the agent."
+directory, several JVMs, the start of the agent, or the classes a JVM without the agent loads, or to record a
+small run of its own with the agent and a fixture binding.
 
 ### Layer: Self-check — io.proofware.selfcheck
 
@@ -237,10 +237,10 @@ Scenarios:
   both halves in the same commit.
 - `io.proofware.acceptance` uses the product only as a project would: the binding API and the model DSL in
   test scope, the agent on the command line of the test JVM, and the checker on a finished trace.
-- "TODO `io.proofware.acceptance` depends on no test class of `io.proofware.core`, and uses no
+- `io.proofware.acceptance` depends on no test class of `io.proofware.core`, and uses no
   package-private member, reflection, shim or shared test code. No main-code option, hook or exit status
   exists for it, the check execution never carries the agent, and no test mocks the command-line entry
-  point, the checker, the recorder or the agent."
+  point, the checker, the recorder or the agent.
 - `io.proofware.selfcheck` lives in core test scope only. The main code and the JAR hold nothing for it.
 - The self-check's binding probes only classes of `io.proofware.check`. It binds no method of
   `io.proofware.agent` and no method that the recorder or a probe calls.

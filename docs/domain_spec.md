@@ -32,7 +32,7 @@ Proofware is a checker of recorded runs against a model; it is not any of the fo
 - Not a judge of the model: it does not check that the axioms are consistent or that they say what was meant.
 - Not a test framework: it runs no test and makes no assertion; a test runner drives the code.
 - Not a mocking library: it replaces no object and changes no behaviour of the code under check.
-- Not part of a production run: Proofware is a test-scope dependency; production code neither refers to it nor loads it.
+- Not part of a production run: Proofware is verification only and is never added to production. Like Mockito, it is a test-scope dependency; production code neither refers to it nor loads it.
 - Not a checker of code written in a language other than Java.
 
 ---
@@ -64,6 +64,7 @@ Proofware is a checker of recorded runs against a model; it is not any of the fo
 | World | One independent universe of facts within a run | Recording, checking | The facts and elements reported under one key object; every axiom is evaluated in each world separately |
 | Verification run | A run in which events are recorded | Recording | A JVM started with the agent and a binding |
 | Normal run | Any other run | Recording | A JVM started without the agent; it loads nothing of Proofware. |
+| Production run | A run of the code under check as it is deployed | Recording | A normal run of the deployed code under check; Proofware is never added to it, so it loads no class of Proofware. Distinct from a normal run, which is any run without the agent, including a test run |
 | Agent | The part that watches the bound classes | Recording | The Java agent that adds a call to the recorder at the entry and at each normal return of every bound method |
 | Recorder | The part that turns events into facts | Recording | It runs the probes of each event and writes the trace |
 | Trace | The record of one verification run | Recording, checking | A file with one record per line: the bound symbols, worlds, elements, facts, recorder faults and the end of the run |

@@ -39,20 +39,29 @@ and no formula is copied out of the model.
 starts the recorder, instruments the bound classes); `io.proofware.agent.Instrumenter` (adds the entry
 and return calls); `io.proofware.agent.Recorder` (runs the probes and writes the trace).
 
-**Existing test coverage:**
-- Receiver, arguments and result: `InstrumenterTest#probeSeesReceiverArgumentsAndResult`,
+**Existing test coverage:** acceptance tests first; unit tests are labelled.
+- Receiver, arguments and result: `VerificationRunAcceptanceTest#probeIsGivenTheReceiverOfTheCall`,
+  `VerificationRunAcceptanceTest#probesAreGivenTheArgumentsAndTheResult`. Unit tests:
+  `InstrumenterTest#probeSeesReceiverArgumentsAndResult`,
   `InstrumenterTest#primitiveArgumentsAndResultsAreBoxed`,
   `InstrumenterTest#constructorHasNoReceiverAtEntryAndOneAtReturn`,
   `InstrumenterTest#staticMethodHasNoReceiver`.
-- World, order and code location: `RecorderTest#factCarriesItsWorldItsOrderAndItsCodeLocation`;
-  `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture` asserts that the location is the
-  bound method.
-- Returns and throws as in a normal run: `InstrumenterTest#instrumentedMethodsReturnAndThrowAsBefore`;
-  `BoxOfficeTest`, whose assertions pass while the agent is attached.
-- Probe failure and undeclared symbol: `InstrumenterTest#failingProbeDoesNotDisturbTheCode`,
+- World, order and code location:
+  `VerificationRunAcceptanceTest#traceHoldsEachFactWithItsWorldItsOrderAndItsCodeLocation`,
+  `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`. Unit test:
+  `RecorderTest#factCarriesItsWorldItsOrderAndItsCodeLocation`.
+- Returns and throws as in a normal run: the methods of `BoxOfficeTest` pass while the agent is
+  attached, in the recordings run-defect, run-clean and run-faulty. `BoxOfficeTest#bookingTakenSeatIsRefused`
+  and `BoxOfficeTest#bookingBlockedSeatIsRefused` cover throws. Unit test:
+  `InstrumenterTest#instrumentedMethodsReturnAndThrowAsBefore`.
+- Probe failure and undeclared symbol:
+  `CleanAndFaultyRunAcceptanceTest#failingProbeAndUndeclaredSymbolAreRecorderFaultsAndTheCodeRunsOn`.
+  Unit tests: `InstrumenterTest#failingProbeDoesNotDisturbTheCode`,
   `RecorderTest#undeclaredSymbolIsRecordedAsFault`.
-- Binding that cannot be loaded: `AgentTest#unknownBindingClassStopsTheRun`,
-  `AgentTest#classThatIsNoBindingStopsTheRun`.
+- Binding that cannot be loaded: `AgentProcessAcceptanceTest#bindingThatCannotBeLoadedStopsTheRunBeforeItStarts`,
+  `AgentProcessAcceptanceTest#classThatIsNoBindingStopsTheRunBeforeItStarts`; the control is
+  `AgentProcessAcceptanceTest#runStartsWithBindingThatCanBeLoaded`. Unit tests:
+  `AgentTest#unknownBindingClassStopsTheRun`, `AgentTest#classThatIsNoBindingStopsTheRun`.
 
 ### Check a verification run against the model
 
@@ -98,55 +107,71 @@ check from the checker's output.
 verdict); `io.proofware.check.Report` (the text of the result); `io.proofware.check.Main` (loads the model
 class by name; command line and exit status); `io.proofware.check.MachineReport` (the machine report).
 
-**Existing test coverage:**
-- One verdict per axiom: `CheckerTest#everyAxiomGetsExactlyOneVerdict`.
-- Named axioms only: `CheckerTest#namedAxiomsGetOneVerdictEachAndNoOtherAxiomGetsOne`.
-- Test, values and code locations of a violation: `CheckerTest#violationNamesTestValuesAndCodeLocations`,
-  `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`.
-- Failure signalled to the build: `MainTest#violationGivesExitStatusOne`,
-  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`.
-- Input that cannot be used: `MainTest#modelClassThatCannotBeLoadedGivesExitStatusTwo`,
-  `MainTest#classThatProvidesNoModelGivesExitStatusTwo`, `MainTest#rejectedModelGivesExitStatusTwo`,
-  `MainTest#modelUsingUndeclaredSymbolGivesExitStatusTwo`, `MainTest#malformedTraceGivesExitStatusTwo`,
-  `CheckerTest#traceThatDoesNotFitTheModelIsRejected`, `MainTest#namedAxiomsOnlyAreChecked`,
-  `MainTest#missingArgumentsGiveExitStatusTwo`.
-- Model rejected when built: `ModelTest#variableThatNoQuantifierBindsIsRejected`,
-  `ModelTest#oneLetterWithTwoSortsInOneAxiomIsRejected`,
+**Existing test coverage:** acceptance tests first; unit tests are labelled.
+- One verdict per axiom: `VerificationRunAcceptanceTest#everyAxiomGetsExactlyOneVerdict`. Unit test:
+  `CheckerTest#everyAxiomGetsExactlyOneVerdict`.
+- Named axioms only: `VerificationRunAcceptanceTest#onlyNamedAxiomsGetVerdicts`. Unit test:
+  `CheckerTest#namedAxiomsGetOneVerdictEachAndNoOtherAxiomGetsOne`.
+- Test, values and code locations of a violation:
+  `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`. Unit test:
+  `CheckerTest#violationNamesTestValuesAndCodeLocations`.
+- Failure signalled to the build: `CheckerProcessAcceptanceTest#exitStatusSignalsTheOutcomeToTheBuild`,
+  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`. Unit test:
+  `MainTest#violationGivesExitStatusOne`.
+- Input that cannot be used: `UnusableInputAcceptanceTest#modelClassThatCannotBeLoaded`, `UnusableInputAcceptanceTest#classThatProvidesNoModel`, `UnusableInputAcceptanceTest#traceThatCannotBeRead`, `UnusableInputAcceptanceTest#malformedTrace`, `UnusableInputAcceptanceTest#traceReportingSymbolTheModelDoesNotDeclare`, `UnusableInputAcceptanceTest#axiomIdentifierTheModelDoesNotHold`. Unit tests: `MainTest#modelClassThatCannotBeLoadedGivesExitStatusTwo`,
+  `MainTest#classThatProvidesNoModelGivesExitStatusTwo`, `MainTest#modelUsingUndeclaredSymbolGivesExitStatusTwo`,
+  `MainTest#malformedTraceGivesExitStatusTwo`, `CheckerTest#traceThatDoesNotFitTheModelIsRejected`,
+  `MainTest#namedAxiomsOnlyAreChecked`, `MainTest#missingArgumentsGiveExitStatusTwo`.
+- Model rejected when built: `UnusableInputAcceptanceTest#modelWithVariableThatNoQuantifierBindsIsRejected`,
+  `UnusableInputAcceptanceTest#modelWithTwoAxiomsOfOneIdentifierIsRejected`. Unit tests:
+  `ModelTest#variableThatNoQuantifierBindsIsRejected`, `ModelTest#oneLetterWithTwoSortsInOneAxiomIsRejected`,
   `ModelTest#twoDeclarationsOrAxiomsWithOneIdentifierAreRejected`,
   `ModelTest#twoSymbolsOrSortsWithOneNameAreRejected`, `ModelTest#nullPartIsRejected`,
   `ModelTest#symbolAppliedToWrongArgumentsIsRejected`, `ModelTest#symbolTheModelDoesNotDeclareIsRejected`,
   `MainTest#rejectedModelGivesExitStatusTwo`.
 - Machine report with everything the text holds, the same verdicts and the outcome:
+  `VerificationRunAcceptanceTest#machineReportHoldsTheTextAndTheSameVerdicts`,
+  `CleanAndFaultyRunAcceptanceTest#machineReportHoldsTheTextOfCleanAndFaultyRuns`,
+  `CheckerProcessAcceptanceTest#machineReportStatesTheExitStatusOfItsProcess`. Unit tests:
   `MainTest#machineReportOfCleanRunHoldsTheReportAndExitStatusZero`,
   `MainTest#machineReportOfViolationHoldsTheReportAndExitStatusOne`,
   `MainTest#machineReportOfRecorderFaultHoldsTheReportAndExitStatusThree`,
   `MainTest#machineReportOfAnUnclosedTraceHoldsTheReportAndExitStatusOne`,
   `MainTest#machineReportOfNamedAxiomsHoldsOnlyTheirVerdicts`,
-  `MainTest#machineReportKeepsRecorderFaultsApartFromViolations`,
-  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`.
-- Machine report of input that cannot be used: `MainTest#machineReportOfUnusableInputStatesTheCauseAndNoVerdict`.
-- Machine report that cannot be written: `MainTest#unwritableMachineReportOfUnusableInputGivesExitStatusTwo`,
+  `MainTest#machineReportKeepsRecorderFaultsApartFromViolations`.
+- Machine report of input that cannot be used: `UnusableInputAcceptanceTest#modelClassThatCannotBeLoaded`, `UnusableInputAcceptanceTest#classThatProvidesNoModel`, `UnusableInputAcceptanceTest#traceThatCannotBeRead`, `UnusableInputAcceptanceTest#malformedTrace`, `UnusableInputAcceptanceTest#traceReportingSymbolTheModelDoesNotDeclare`, `UnusableInputAcceptanceTest#axiomIdentifierTheModelDoesNotHold`. Unit test:
+  `MainTest#machineReportOfUnusableInputStatesTheCauseAndNoVerdict`.
+- Machine report that cannot be written: `CheckerProcessAcceptanceTest#machineReportThatCannotBeWrittenFailsTheBuild`.
+  Partial: the test is skipped, with its reason shown, when the user can still write to a read-only
+  directory, as root can. Unit tests: `MainTest#unwritableMachineReportOfUnusableInputGivesExitStatusTwo`,
   `MainTest#unwritableMachineReportOfViolationGivesExitStatusOne`,
   `MainTest#unwritableMachineReportOfRecorderFaultGivesExitStatusFour`,
   `MainTest#unwritableMachineReportOfCleanRunGivesExitStatusFour`,
   `MainTest#workingDirectoryHoldingLineBreakGivesExitStatusFour`.
-- Machine report of an earlier run or partly written: `MainTest#unwritableMachineReportOfCleanRunGivesExitStatusFour`
-  (the earlier report is unchanged and no path is printed), `MainTest#partlyWrittenReportNeverHasReportName`.
-- Finding this run's machine report from the checker's output: `MainTest#nameIsUtcTimeWithMillisAndPid`,
-  `MainTest#twoPidsInOneMillisecondGiveTwoFiles`,
-  `MainTest#twoReportsInOneMillisecondAndOneDirectoryGetTwoNames`,
-  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`.
+- Machine report of an earlier run: `CheckerProcessAcceptanceTest#earlierMachineReportIsNeverTakenForThisRun`,
+  `CheckerProcessAcceptanceTest#machineReportThatCannotBeWrittenFailsTheBuild`. Unit test:
+  `MainTest#unwritableMachineReportOfCleanRunGivesExitStatusFour`.
+- Machine report only partly written: no acceptance test. Unreachable from outside: it needs the
+  checker to stop between writing the report and giving it its name. Unit test:
+  `MainTest#partlyWrittenReportNeverHasReportName`.
+- Finding this run's machine report from the checker's output:
+  `CheckerProcessAcceptanceTest#concurrentChecksEachFindTheirOwnMachineReport`,
+  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`. Partial: two reports in one
+  millisecond of one JVM and one directory are unreachable from outside, because a test cannot fix
+  the clock. Unit tests: `MainTest#nameIsUtcTimeWithMillisAndPid`, `MainTest#twoPidsInOneMillisecondGiveTwoFiles`,
+  `MainTest#twoReportsInOneMillisecondAndOneDirectoryGetTwoNames`.
 
 ### Ship production code that carries no part of the product
 
-**Value:** so that adopting the product adds no cost, no dependency and no risk to the running service.
+**Value:** so that the product serves verification only, as a test library such as Mockito does: it is
+never part of production, and adopting it adds no cost, no dependency and no risk to the running service.
 
 **System use cases:** [Record a Verification Run](architecture.md#use-case-record-a-verification-run).
 
 **Acceptance criteria:**
 - Given a project that uses the product, when its code under check is read, then it holds no statement
   that exists for the product.
-- Given a normal run of the code under check, when it ends, then it has loaded no class of Proofware.
+- Given a production run of the code under check, when it ends, then it has loaded no class of Proofware.
 
 **Sequence diagram:** Not yet drawn.
 
@@ -154,7 +179,9 @@ class by name; command line and exit status); `io.proofware.check.MachineReport`
 refers to nothing of the product. `io.proofware.acceptance/pom.xml` declares the product in test scope
 only.
 
-**Existing test coverage:** Not yet covered by a test.
+**Existing test coverage:**
+- No statement for the product: `ProductionCodeAcceptanceTest#codeUnderCheckHoldsNoStatementForTheProduct`.
+- A production run loads no class of Proofware: `ProductionCodeAcceptanceTest#productionRunLoadsNoClassOfProofware`.
 
 ---
 
@@ -183,12 +210,16 @@ an opinion from reading.
 acceptance fixture is `io.proofware.acceptance.office.BoxOffice`, whose `bookTogether` holds a defect
 that no assertion covers.
 
-**Existing test coverage:**
+**Existing test coverage:** acceptance tests first; unit tests are labelled.
 - Violation found by a fixture without an assertion: `BoxOfficeHuntTest#blockedSeatBookedTogether`
   drives the run; `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture` asserts the
   verdict.
-- Wording of a clean result: `MainTest#cleanTraceGivesExitStatusZeroAndClaimsNoProof`.
-- Recorder fault: `MainTest#recorderFaultGivesExitStatusThree`, `CheckerTest#traceThatWasNotClosedIsUnreliable`.
+- Wording of a clean result: `CleanAndFaultyRunAcceptanceTest#cleanResultSaysOnlyThatNoViolationWasFoundInThisTrace`,
+  `CheckerProcessAcceptanceTest#exitStatusSignalsTheOutcomeToTheBuild`. Unit test:
+  `MainTest#cleanTraceGivesExitStatusZeroAndClaimsNoProof`.
+- Recorder fault: `CleanAndFaultyRunAcceptanceTest#recorderFaultIsListedApartFromViolationsAndMakesTheResultUnreliable`,
+  `CheckerProcessAcceptanceTest#exitStatusSignalsTheOutcomeToTheBuild`. Unit tests:
+  `MainTest#recorderFaultGivesExitStatusThree`, `CheckerTest#traceThatWasNotClosedIsUnreliable`.
 
 ### Know what a run did not check
 
@@ -208,10 +239,10 @@ that no assertion covers.
 
 **Code:** `io.proofware.check.Checker`, `io.proofware.check.Report`.
 
-**Existing test coverage:**
-- NOT EXERCISED with the unmet part: `CheckerTest#unmetPremiseIsNotExercisedAndNamesTheUnmetPart`,
-  `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
-- NOT BOUND with the missing symbols: `CheckerTest#unboundSymbolIsNotBoundAndListed`,
-  `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
-- Bound symbol never true: `CheckerTest#boundSymbolThatWasNeverTrueIsNamed`,
-  `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
+**Existing test coverage:** acceptance tests first; unit tests are labelled.
+- NOT EXERCISED with the unmet part: `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
+  Unit test: `CheckerTest#unmetPremiseIsNotExercisedAndNamesTheUnmetPart`.
+- NOT BOUND with the missing symbols: `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
+  Unit test: `CheckerTest#unboundSymbolIsNotBoundAndListed`.
+- Bound symbol never true: `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`. Unit test:
+  `CheckerTest#boundSymbolThatWasNeverTrueIsNamed`.

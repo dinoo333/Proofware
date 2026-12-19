@@ -64,7 +64,7 @@ After the build, run the checker on the trace the sample left behind:
     -cp io.proofware.core/target/io.proofware.core-1.0.0-SNAPSHOT.jar:io.proofware.acceptance/target/test-classes \
     io.proofware.check.Main \
     io.proofware.acceptance.office.OfficeModel \
-    io.proofware.acceptance/target/proofware/trace.jsonl
+    "$(ls -t io.proofware.acceptance/target/proofware/run-defect-*.jsonl | head -1)"
 ```
 
 It prints this report, writes the machine report and prints its path on stderr, and ends with exit

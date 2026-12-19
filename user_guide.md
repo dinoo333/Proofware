@@ -328,13 +328,16 @@ Start the verification JVM with this option:
 - The trace is closed when the JVM ends.
 - Use one verification JVM per trace file.
 
-The acceptance pom shows the pattern. Its first failsafe execution runs the tests and the hunt fixture
-with the agent. Its second runs later, without the agent:
+The acceptance pom shows the pattern. Its execution `run-defect` runs the tests and the hunt fixture
+with the agent. Its execution `check` runs later, without the agent. Each trace name carries
+`maven.build.timestamp`, so a check never reads a trace an earlier build left. The excerpt leaves out
+the executions `run-clean` and `run-faulty` (2 and 3), which record the same tests with other
+bindings:
 
 ```xml
-                    <!-- 1. The sample's tests and hunt fixtures, with the agent attached. -->
+                    <!-- 1. The sample's tests and hunt fixture, with the agent and OfficeBinding: a run with a violation. -->
                     <execution>
-                        <id>verification-run</id>
+                        <id>run-defect</id>
                         <goals>
                             <goal>integration-test</goal>
                         </goals>
@@ -343,11 +346,11 @@ with the agent. Its second runs later, without the agent:
                                 <include>**/BoxOfficeTest.java</include>
                                 <include>**/BoxOfficeHuntTest.java</include>
                             </includes>
-                            <argLine>-javaagent:${proofware.agent}=io.proofware.acceptance.office.OfficeBinding,${proofware.trace}</argLine>
-                            <summaryFile>${failsafe.run.summary}</summaryFile>
+                            <argLine>-javaagent:${proofware.agent}=io.proofware.acceptance.office.OfficeBinding,${proofware.trace.defect}</argLine>
+                            <summaryFile>${failsafe.defect.summary}</summaryFile>
                         </configuration>
                     </execution>
-                    <!-- 2. The checker on the finished trace, without the agent. -->
+                    <!-- 4. The acceptance tests on the finished traces, without the agent. -->
                     <execution>
                         <id>check</id>
                         <goals>
@@ -355,10 +358,13 @@ with the agent. Its second runs later, without the agent:
                         </goals>
                         <configuration>
                             <includes>
-                                <include>**/VerificationRunAcceptanceTest.java</include>
+                                <include>**/*AcceptanceTest.java</include>
                             </includes>
                             <systemPropertyVariables>
-                                <proofware.trace>${proofware.trace}</proofware.trace>
+                                <proofware.trace.defect>${proofware.trace.defect}</proofware.trace.defect>
+                                <proofware.trace.clean>${proofware.trace.clean}</proofware.trace.clean>
+                                <proofware.trace.faulty>${proofware.trace.faulty}</proofware.trace.faulty>
+                                <proofware.agent>${proofware.agent}</proofware.agent>
                             </systemPropertyVariables>
                             <summaryFile>${failsafe.check.summary}</summaryFile>
                         </configuration>
@@ -525,7 +531,7 @@ Run the checker on that trace:
 java -cp <core jar>:io.proofware.acceptance/target/test-classes \
      io.proofware.check.Main \
      io.proofware.acceptance.office.OfficeModel \
-     io.proofware.acceptance/target/proofware/trace.jsonl
+     "$(ls -t io.proofware.acceptance/target/proofware/run-defect-*.jsonl | head -1)"
 ```
 
 The report:

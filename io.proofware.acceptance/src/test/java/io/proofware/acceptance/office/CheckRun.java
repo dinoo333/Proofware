@@ -54,6 +54,57 @@ record CheckRun(int status, String text, String errors, Path report,
     return all(kind).stream().map(List::getFirst).toList();
   }
 
+  /** Returns the lines of the text output that are not blank, each with its spaces collapsed. */
+  List<String> textLines() {
+    return text.lines().filter(line -> !line.isBlank()).map(CheckRun::collapse).toList();
+  }
+
+  /**
+   * Returns the lines the text output must have when the machine report holds everything the text
+   * holds, built from the rows alone, each with its spaces collapsed.
+   */
+  List<String> textLinesOfRows() {
+    List<String> lines = new ArrayList<>();
+    String worlds = values("worlds").getFirst();
+    lines.add(values("trace").getFirst().equals("closed")
+        ? "trace: " + worlds + " worlds, " + values("facts dropped outside a world").getFirst()
+            + " facts dropped outside a world, " + values("probe failures").getFirst()
+            + " probe failures"
+        : "trace: " + worlds
+            + " worlds; the trace was not closed, so the run did not end normally");
+    values("recorder fault").forEach(fault -> lines.add("recorder fault: " + fault));
+    lines.add("bound symbols: " + String.join(", ", values("bound symbol")));
+    List<String> neverTrue = values("bound symbol never true");
+    lines.add("bound symbols never true in any world: "
+        + (neverTrue.isEmpty() ? "none" : String.join(", ", neverTrue)));
+    List<String> counts = all("verdict count").stream()
+        .map(count -> count.get(1) + " " + count.get(0)).toList();
+    lines.add("verdicts: " + String.join(", ", counts));
+    boolean violated = values("violation found").getFirst().equals("true");
+    lines.add(violated
+        ? "result: " + all("verdict count").stream().filter(c -> c.get(0).equals("VIOLATED"))
+            .map(c -> c.get(1)).findFirst().orElseThrow() + " violated"
+        : "result: no violation found in this trace");
+    if (values("result unreliable").getFirst().equals("true")) {
+      lines.add("result: unreliable, because the run had a recorder fault");
+    }
+    List<List<String>> axioms = all("axiom");
+    axioms.stream().filter(row -> !row.get(1).equals("NOT BOUND"))
+        .forEach(row -> axiom(row, lines));
+    axioms.stream().filter(row -> row.get(1).equals("NOT BOUND"))
+        .forEach(row -> axiom(row, lines));
+    return lines.stream().map(CheckRun::collapse).toList();
+  }
+
+  private static void axiom(List<String> row, List<String> lines) {
+    lines.add(row.get(0) + " " + row.get(1) + " " + row.get(2));
+    lines.addAll(row.subList(3, row.size()));
+  }
+
+  private static String collapse(String line) {
+    return line.strip().replaceAll(" +", " ");
+  }
+
   /** Returns the decoded rows of machine report {@code text}. */
   static List<List<String>> rows(String text) {
     if (!text.isEmpty() && !text.endsWith("\n")) {

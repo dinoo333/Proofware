@@ -15,10 +15,16 @@
     <description>A sample system with a known defect, checked end to end through the agent and the checker</description>
 
     <properties>
+        <maven.build.timestamp.format>yyyyMMdd-HHmmss-SSS</maven.build.timestamp.format>
         <proofware.agent>${project.basedir}/../io.proofware.core/target/io.proofware.core-${project.version}.jar</proofware.agent>
-        <proofware.trace>${project.build.directory}/proofware/trace.jsonl</proofware.trace>
-        <failsafe.run.summary>${project.build.directory}/failsafe-reports/verification-run-summary.xml</failsafe.run.summary>
-        <failsafe.check.summary>${project.build.directory}/failsafe-reports/check-summary.xml</failsafe.check.summary>
+        <!-- One trace and one summary per recording and build: nothing an earlier build left is checked or merged. -->
+        <proofware.trace.defect>${project.build.directory}/proofware/run-defect-${maven.build.timestamp}.jsonl</proofware.trace.defect>
+        <proofware.trace.clean>${project.build.directory}/proofware/run-clean-${maven.build.timestamp}.jsonl</proofware.trace.clean>
+        <proofware.trace.faulty>${project.build.directory}/proofware/run-faulty-${maven.build.timestamp}.jsonl</proofware.trace.faulty>
+        <failsafe.defect.summary>${project.build.directory}/failsafe-reports/run-defect-summary-${maven.build.timestamp}.xml</failsafe.defect.summary>
+        <failsafe.clean.summary>${project.build.directory}/failsafe-reports/run-clean-summary-${maven.build.timestamp}.xml</failsafe.clean.summary>
+        <failsafe.faulty.summary>${project.build.directory}/failsafe-reports/run-faulty-summary-${maven.build.timestamp}.xml</failsafe.faulty.summary>
+        <failsafe.check.summary>${project.build.directory}/failsafe-reports/check-summary-${maven.build.timestamp}.xml</failsafe.check.summary>
     </properties>
 
     <dependencies>
@@ -43,9 +49,9 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
                 <executions>
-                    <!-- 1. The sample's tests and hunt fixtures, with the agent attached. -->
+                    <!-- 1. The sample's tests and hunt fixture, with the agent and OfficeBinding: a run with a violation. -->
                     <execution>
-                        <id>verification-run</id>
+                        <id>run-defect</id>
                         <goals>
                             <goal>integration-test</goal>
                         </goals>
@@ -54,11 +60,39 @@
                                 <include>**/BoxOfficeTest.java</include>
                                 <include>**/BoxOfficeHuntTest.java</include>
                             </includes>
-                            <argLine>-javaagent:${proofware.agent}=io.proofware.acceptance.office.OfficeBinding,${proofware.trace}</argLine>
-                            <summaryFile>${failsafe.run.summary}</summaryFile>
+                            <argLine>-javaagent:${proofware.agent}=io.proofware.acceptance.office.OfficeBinding,${proofware.trace.defect}</argLine>
+                            <summaryFile>${failsafe.defect.summary}</summaryFile>
                         </configuration>
                     </execution>
-                    <!-- 2. The checker on the finished trace, without the agent. -->
+                    <!-- 2. The sample's tests only, with the agent and OfficeBinding: a run without a violation. -->
+                    <execution>
+                        <id>run-clean</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/BoxOfficeTest.java</include>
+                            </includes>
+                            <argLine>-javaagent:${proofware.agent}=io.proofware.acceptance.office.OfficeBinding,${proofware.trace.clean}</argLine>
+                            <summaryFile>${failsafe.clean.summary}</summaryFile>
+                        </configuration>
+                    </execution>
+                    <!-- 3. The sample's tests only, with the agent and FaultyOfficeBinding: a run with recorder faults. -->
+                    <execution>
+                        <id>run-faulty</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/BoxOfficeTest.java</include>
+                            </includes>
+                            <argLine>-javaagent:${proofware.agent}=io.proofware.acceptance.office.FaultyOfficeBinding,${proofware.trace.faulty}</argLine>
+                            <summaryFile>${failsafe.faulty.summary}</summaryFile>
+                        </configuration>
+                    </execution>
+                    <!-- 4. The acceptance tests on the finished traces, without the agent. -->
                     <execution>
                         <id>check</id>
                         <goals>
@@ -66,10 +100,13 @@
                         </goals>
                         <configuration>
                             <includes>
-                                <include>**/VerificationRunAcceptanceTest.java</include>
+                                <include>**/*AcceptanceTest.java</include>
                             </includes>
                             <systemPropertyVariables>
-                                <proofware.trace>${proofware.trace}</proofware.trace>
+                                <proofware.trace.defect>${proofware.trace.defect}</proofware.trace.defect>
+                                <proofware.trace.clean>${proofware.trace.clean}</proofware.trace.clean>
+                                <proofware.trace.faulty>${proofware.trace.faulty}</proofware.trace.faulty>
+                                <proofware.agent>${proofware.agent}</proofware.agent>
                             </systemPropertyVariables>
                             <summaryFile>${failsafe.check.summary}</summaryFile>
                         </configuration>
@@ -81,7 +118,9 @@
                         </goals>
                         <configuration>
                             <summaryFiles>
-                                <summaryFile>${failsafe.run.summary}</summaryFile>
+                                <summaryFile>${failsafe.defect.summary}</summaryFile>
+                                <summaryFile>${failsafe.clean.summary}</summaryFile>
+                                <summaryFile>${failsafe.faulty.summary}</summaryFile>
                                 <summaryFile>${failsafe.check.summary}</summaryFile>
                             </summaryFiles>
                         </configuration>

@@ -33,11 +33,8 @@
   in surefire's `test` phase; it runs after `package`. Status: by design.
 - Failsafe merges an execution's results into an existing summary file, including one an earlier
   build left. The self-check's trace and summary files carry `maven.build.timestamp` in their names,
-  so a stale trace is never judged and a stale summary never merged. Status: solved in core.
-  `io.proofware.acceptance/pom.xml` keeps fixed summary names, so after a failed acceptance build the
-  next one fails until `clean`. Status: open. "TODO Each acceptance scenario writes its own trace
-  and failsafe summary under a name that carries `maven.build.timestamp`, so a stale file from an
-  earlier build is never judged or merged."
+  so a stale trace is never judged and a stale summary never merged. `io.proofware.acceptance/pom.xml`
+  names each recording's trace and every failsafe summary the same way. Status: solved.
 - Residual coupling of the self-check to checker internals. Status: accepted, guarded.
   - `CheckerBinding` names private methods: `Checker.judge`, `Evaluation.holds`, plus `Main.run`,
     `Checker.check` and `Report.text`. It opens a world only on the six-argument `Main.run`, which
@@ -108,10 +105,11 @@
   `MainTest#fieldsHoldingCommaBackslashAndLineBreaksReadBackUnchanged` reads them back unchanged.
 - The public `Main.run(args, out, err)` calls the package-private
   `Main.run(args, out, err, base, clock, pid)`. `MainTest` calls the second one with a `@TempDir`, a
-  fixed clock and a fixed pid, so it knows each file name. `VerificationRunAcceptanceTest` and
+  fixed clock and a fixed pid, so it knows each file name. The tests of `io.proofware.acceptance` and
   `SelfCheckPolicy` call the public one and leave files in their module's `target`. Each reads the
-  report at the path its run printed on stderr, through its module's test class `CheckRun`; the two
-  copies are identical because no test code is shared between modules.
+  report at the path its run printed on stderr, through its module's test class `CheckRun`. The two
+  copies decode the machine report with the same code, because no test code is shared between
+  modules.
 - Names are unique: the pid separates JVMs, and within one JVM `MachineReport` keeps, under a lock,
   the last millisecond it used per reports directory and uses one past it when the clock has not
   moved on. The time in a name can therefore be a few milliseconds later than the clock.
