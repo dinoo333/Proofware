@@ -73,9 +73,9 @@ source, and the name `Ticket#1` on the order the tests run.
 
 ```text
 trace: 6 worlds, 0 facts dropped outside a world, 0 probe failures
-bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled
-bound symbols never true in any world: Cancelled
-verdicts: 1 VIOLATED, 1 HELD, 1 NOT EXERCISED, 1 NOT BOUND
+bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat
+bound symbols never true in any world: Cancelled, requestedSeat
+verdicts: 1 VIOLATED, 2 HELD, 2 NOT EXERCISED, 1 NOT BOUND
 result: 1 violated
 
 office.A1  HELD           premise true in 5 of 6 worlds
@@ -84,6 +84,8 @@ office.A2  VIOLATED       in 1 of 6 worlds; first: BoxOfficeHuntTest#blockedSeat
                           Blocked at io.proofware.acceptance.office.BoxOffice.<init>:23
                           Issued at io.proofware.acceptance.office.BoxOffice.issue:66
 office.A3  NOT EXERCISED  premise never true; first part never met: Cancelled(s1)
+office.A5  HELD           evaluated in 6 of 6 worlds
+office.A6  NOT EXERCISED  no world gives the variables a value
 
 office.A4  NOT BOUND      Refunded
 ```
@@ -93,6 +95,10 @@ office.A4  NOT BOUND      Refunded
   and the code location of each fact involved.
 - `office.A3` is NOT EXERCISED: no world cancelled the show, so the premise was never true.
 - `office.A4` is NOT BOUND: the binding does not declare `Refunded`, so the axiom was not checked.
+- `office.A5` has no premise. It is HELD: it was evaluated in all 6 worlds, and the show was never
+  cancelled.
+- `office.A6` has no premise. It is NOT EXERCISED: no world has a waiting-list request, so its variable
+  `r` never got a value.
 
 ## Status and documentation
 

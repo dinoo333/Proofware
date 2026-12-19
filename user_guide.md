@@ -155,6 +155,7 @@ Its signature:
 public static final Sort<Seat> SEAT = sort("office.V2", "Seat");
 public static final Sort<Guest> GUEST = sort("office.V3", "Guest");
 public static final Sort<Ticket> TICKET = sort("office.V4", "Ticket");
+public static final Sort<Request> REQUEST = sort("office.V11", "Request");
 
 /** The seat is never sold. */
 public static final Pred1<Seat> BLOCKED = pred("office.V5", "Blocked", SEAT);
@@ -169,6 +170,9 @@ public static final Pred1<State> CANCELLED = pred("office.V9", "Cancelled", STAT
 /** The ticket has been refunded. */
 public static final Pred2<State, Ticket> REFUNDED =
     pred("office.V10", "Refunded", STATE, TICKET);
+/** The seat a guest on the waiting list asks for. */
+public static final Func1<Request, Seat> REQUESTED_SEAT =
+    func("office.V12", "requestedSeat", REQUEST, SEAT);
 ```
 
 Its axioms and its `model()` method:
@@ -191,11 +195,20 @@ public static final Axiom ONLY_ISSUED_TICKET_REFUNDED = axiom("office.A4").forAl
     .holds(REFUNDED.of(s, k).implies(ISSUED.of(s, k)))
     .gloss("Only an issued ticket is refunded.");
 
+public static final Axiom NEVER_CANCELLED = axiom("office.A5").forAll(s)
+    .holds(not(CANCELLED.of(s)))
+    .gloss("The show is never cancelled.");
+
+public static final Axiom NO_REQUEST_FOR_BLOCKED_SEAT = axiom("office.A6").forAll(r)
+    .holds(not(BLOCKED.of(REQUESTED_SEAT.of(r))))
+    .gloss("No waiting-list request is for a blocked seat.");
+
 public static Model model() {
   return Model.of(
-      List.of(SEAT, GUEST, TICKET, BLOCKED, ISSUED, SEAT_OF, GUEST_OF, CANCELLED, REFUNDED),
+      List.of(SEAT, GUEST, TICKET, REQUEST, BLOCKED, ISSUED, SEAT_OF, GUEST_OF, CANCELLED,
+          REFUNDED, REQUESTED_SEAT),
       List.of(ONE_TICKET_PER_SEAT, NO_TICKET_FOR_BLOCKED_SEAT, NO_TICKET_AFTER_CANCELLING,
-          ONLY_ISSUED_TICKET_REFUNDED));
+          ONLY_ISSUED_TICKET_REFUNDED, NEVER_CANCELLED, NO_REQUEST_FOR_BLOCKED_SEAT));
 }
 ```
 
@@ -287,7 +300,7 @@ public final class OfficeBinding implements Binding {
 
   @Override
   public void bind(Probes probes) {
-    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled");
+    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled", "requestedSeat");
 
     probes.onReturn(OFFICE, "<init>", (call, facts) -> {
       facts.world(call.self());
@@ -313,7 +326,8 @@ public final class OfficeBinding implements Binding {
 ```
 
 A world is one box office. The return of the constructor and the entry of `book`, `bookTogether` and
-`cancel` open the world of the box office. `Refunded` is left unbound on purpose.
+`cancel` open the world of the box office. `Refunded` is left unbound on purpose. `requestedSeat` is
+declared, but no probe reports it: the box office has no waiting list.
 
 ## 3. Attach the agent
 
@@ -432,7 +446,7 @@ See the verdict terms in [domain_spec.md §2](docs/domain_spec.md#2-ubiquitous-l
 |---|---|---|
 | VIOLATED | Some world has values under which the axiom is false. The entry names the test of the first such world, the values and the code location of each fact involved. | Fix the code, the model or the binding. |
 | HELD | The premise was true in some world, and no violation was found in this trace. An axiom without a premise is HELD when it was evaluated in some world: `evaluated in N of M worlds`. | Nothing. HELD says nothing about runs that were not recorded. |
-| NOT EXERCISED | No world made the premise true. The entry names the first part of the premise that was never met. | Add a test that meets that part. |
+| NOT EXERCISED | No world made the premise true. The entry names the first part of the premise that was never met. An axiom without a premise is NOT EXERCISED when no world gave a value to every variable of its leading universal quantifiers: `no world gives the variables a value`. | Add a test that meets that part, or that gives those variables values. |
 | NOT BOUND | The axiom uses a symbol the binding does not declare. The entry lists those symbols. | Bind the symbol, or check its spelling in the model. |
 
 ### Exit status
@@ -538,9 +552,9 @@ The report:
 
 ```text
 trace: 6 worlds, 0 facts dropped outside a world, 0 probe failures
-bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled
-bound symbols never true in any world: Cancelled
-verdicts: 1 VIOLATED, 1 HELD, 1 NOT EXERCISED, 1 NOT BOUND
+bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat
+bound symbols never true in any world: Cancelled, requestedSeat
+verdicts: 1 VIOLATED, 2 HELD, 2 NOT EXERCISED, 1 NOT BOUND
 result: 1 violated
 
 office.A1  HELD           premise true in 5 of 6 worlds
@@ -549,6 +563,8 @@ office.A2  VIOLATED       in 1 of 6 worlds; first: BoxOfficeHuntTest#blockedSeat
                           Blocked at io.proofware.acceptance.office.BoxOffice.<init>:23
                           Issued at io.proofware.acceptance.office.BoxOffice.issue:66
 office.A3  NOT EXERCISED  premise never true; first part never met: Cancelled(s1)
+office.A5  HELD           evaluated in 6 of 6 worlds
+office.A6  NOT EXERCISED  no world gives the variables a value
 
 office.A4  NOT BOUND      Refunded
 ```
@@ -561,6 +577,10 @@ The exit status is 1. Read it like this:
 - `office.A3` is NOT EXERCISED. No test cancels the show, so `Cancelled(s1)` is never true.
   `Cancelled` is also listed as a bound symbol never true in any world.
 - `office.A4` is NOT BOUND. The binding does not declare `Refunded`.
+- `office.A5` has no premise. It is HELD. It was evaluated in all 6 worlds, and no test cancels the show.
+- `office.A6` has no premise. It is NOT EXERCISED. The box office has no waiting list, so no world gives
+  a value to its variable `r` of sort `Request`. `requestedSeat` is also listed as a bound symbol never
+  true in any world.
 
 To check one axiom only, add its id after the trace file: `… io.proofware.acceptance.office.OfficeModel
 <trace file> office.A2`.
@@ -620,7 +640,9 @@ recorder faults too: see [§7](#7-know-what-a-run-did-not-check).
 A clean result is no wider than the run. See
 [Know what a run did not check](docs/business_use_cases.md#know-what-a-run-did-not-check).
 
-- **NOT EXERCISED.** No test met the named part of the premise. Write a fixture that meets it.
+- **NOT EXERCISED.** No test met the named part of the premise. Write a fixture that meets it. For an
+  axiom without a premise, write a fixture that gives a value to every variable of its leading
+  universal quantifiers.
 - **NOT BOUND.** The binding does not declare a symbol the axiom uses. Either the binding lacks the
   symbol, or the model spells it differently. A NOT BOUND entry is not proof of a typo: the sample
   leaves `Refunded` unbound on purpose.

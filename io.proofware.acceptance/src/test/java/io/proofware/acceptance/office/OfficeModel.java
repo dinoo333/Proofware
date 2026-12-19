@@ -4,6 +4,7 @@ import static io.proofware.model.Dsl.STATE;
 import static io.proofware.model.Dsl.axiom;
 import static io.proofware.model.Dsl.func;
 import static io.proofware.model.Dsl.lt;
+import static io.proofware.model.Dsl.not;
 import static io.proofware.model.Dsl.pred;
 import static io.proofware.model.Dsl.sort;
 
@@ -32,11 +33,15 @@ public final class OfficeModel {
   /** The marker type of the sort of tickets. */
   public interface Ticket {}
 
+  /** The marker type of the sort of waiting-list requests. */
+  public interface Request {}
+
   // ---- Signature ----
 
   public static final Sort<Seat> SEAT = sort("office.V2", "Seat");
   public static final Sort<Guest> GUEST = sort("office.V3", "Guest");
   public static final Sort<Ticket> TICKET = sort("office.V4", "Ticket");
+  public static final Sort<Request> REQUEST = sort("office.V11", "Request");
 
   /** The seat is never sold. */
   public static final Pred1<Seat> BLOCKED = pred("office.V5", "Blocked", SEAT);
@@ -51,6 +56,9 @@ public final class OfficeModel {
   /** The ticket has been refunded. */
   public static final Pred2<State, Ticket> REFUNDED =
       pred("office.V10", "Refunded", STATE, TICKET);
+  /** The seat a guest on the waiting list asks for. */
+  public static final Func1<Request, Seat> REQUESTED_SEAT =
+      func("office.V12", "requestedSeat", REQUEST, SEAT);
 
   private static final Var<State> s = STATE.var("s");
   private static final Var<State> s1 = STATE.var("s1");
@@ -59,6 +67,7 @@ public final class OfficeModel {
   private static final Var<Ticket> k1 = TICKET.var("k1");
   private static final Var<Ticket> k2 = TICKET.var("k2");
   private static final Var<Seat> t = SEAT.var("t");
+  private static final Var<Request> r = REQUEST.var("r");
 
   // ---- Axioms ----
 
@@ -79,13 +88,22 @@ public final class OfficeModel {
       .holds(REFUNDED.of(s, k).implies(ISSUED.of(s, k)))
       .gloss("Only an issued ticket is refunded.");
 
+  public static final Axiom NEVER_CANCELLED = axiom("office.A5").forAll(s)
+      .holds(not(CANCELLED.of(s)))
+      .gloss("The show is never cancelled.");
+
+  public static final Axiom NO_REQUEST_FOR_BLOCKED_SEAT = axiom("office.A6").forAll(r)
+      .holds(not(BLOCKED.of(REQUESTED_SEAT.of(r))))
+      .gloss("No waiting-list request is for a blocked seat.");
+
   private OfficeModel() {}
 
   /** Returns the model of the box office. */
   public static Model model() {
     return Model.of(
-        List.of(SEAT, GUEST, TICKET, BLOCKED, ISSUED, SEAT_OF, GUEST_OF, CANCELLED, REFUNDED),
+        List.of(SEAT, GUEST, TICKET, REQUEST, BLOCKED, ISSUED, SEAT_OF, GUEST_OF, CANCELLED,
+            REFUNDED, REQUESTED_SEAT),
         List.of(ONE_TICKET_PER_SEAT, NO_TICKET_FOR_BLOCKED_SEAT, NO_TICKET_AFTER_CANCELLING,
-            ONLY_ISSUED_TICKET_REFUNDED));
+            ONLY_ISSUED_TICKET_REFUNDED, NEVER_CANCELLED, NO_REQUEST_FOR_BLOCKED_SEAT));
   }
 }

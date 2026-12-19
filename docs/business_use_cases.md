@@ -230,6 +230,9 @@ that no assertion covers.
 **Acceptance criteria:**
 - Given no world made the premise of an axiom true, when the report is written, then the axiom is NOT
   EXERCISED and the report names the first part of the premise that was never met.
+- Given an axiom without a premise, when the report is written, then the axiom is HELD only if some
+  world gave a value to every variable of its leading universal quantifiers. When no world did, it is
+  NOT EXERCISED.
 - Given an axiom uses a symbol the binding does not declare, when the report is written, then the axiom
   is NOT BOUND and the report lists the symbols it lacks.
 - Given a bound symbol was never true in any world, when the report is written, then the report names
@@ -242,6 +245,8 @@ that no assertion covers.
 **Existing test coverage:** acceptance tests first; unit tests are labelled.
 - NOT EXERCISED with the unmet part: `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
   Unit test: `CheckerTest#unmetPremiseIsNotExercisedAndNamesTheUnmetPart`.
+- HELD or NOT EXERCISED without a premise:
+  `VerificationRunAcceptanceTest#axiomWithoutPremiseIsHeldOnlyWhenSomeWorldGaveItsVariablesValues`.
 - NOT BOUND with the missing symbols: `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
   Unit test: `CheckerTest#unboundSymbolIsNotBoundAndListed`.
 - Bound symbol never true: `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`. Unit test:

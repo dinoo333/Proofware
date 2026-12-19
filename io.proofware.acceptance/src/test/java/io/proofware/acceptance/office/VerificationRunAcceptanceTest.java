@@ -50,7 +50,7 @@ class VerificationRunAcceptanceTest {
     assertThat(run.values("worlds")).containsExactly("6");
     assertThat(run.text())
         .startsWith("trace: 6 worlds, 0 facts dropped outside a world, 0 probe failures\n")
-        .contains("bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled\n");
+        .contains("bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat\n");
   }
 
   @Test
@@ -81,7 +81,17 @@ class VerificationRunAcceptanceTest {
     assertThat(axiom(run, "office.A3")).containsExactly("NOT EXERCISED",
         "premise never true; first part never met: Cancelled(s1)");
     assertThat(axiom(run, "office.A4")).containsExactly("NOT BOUND", "Refunded");
-    assertThat(run.values("bound symbol never true")).containsExactly("Cancelled");
+    assertThat(run.values("bound symbol never true"))
+        .containsExactly("Cancelled", "requestedSeat");
+  }
+
+  @Test
+  void axiomWithoutPremiseIsHeldOnlyWhenSomeWorldGaveItsVariablesValues() throws IOException {
+    CheckRun run = run();
+
+    assertThat(axiom(run, "office.A5")).containsExactly("HELD", "evaluated in 6 of 6 worlds");
+    assertThat(axiom(run, "office.A6")).containsExactly("NOT EXERCISED",
+        "no world gives the variables a value");
   }
 
   @Test
@@ -90,7 +100,7 @@ class VerificationRunAcceptanceTest {
 
     assertThat(run.status()).isEqualTo(Main.VIOLATED);
     assertThat(run.text())
-        .contains("verdicts: 1 VIOLATED, 1 HELD, 1 NOT EXERCISED, 1 NOT BOUND\n")
+        .contains("verdicts: 1 VIOLATED, 2 HELD, 2 NOT EXERCISED, 1 NOT BOUND\n")
         .contains("result: 1 violated\n");
     List<String> lines = run.errors().lines().toList();
     assertThat(lines).hasSize(1);
@@ -100,7 +110,7 @@ class VerificationRunAcceptanceTest {
         .hasParent(Path.of("target/proofware-reports").toAbsolutePath());
     assertThat(written.getFileName().toString()).endsWith("-report.csv");
     assertThat(Files.readString(written)).startsWith("exit status,1\n")
-        .contains("verdict count,NOT EXERCISED,1\n").contains("violation found,true\n");
+        .contains("verdict count,NOT EXERCISED,2\n").contains("violation found,true\n");
   }
 
   @Test
@@ -115,7 +125,8 @@ class VerificationRunAcceptanceTest {
     List<String> bound = run().values("bound symbol");
     Model model = OfficeModel.model();
 
-    assertThat(bound).containsExactly("Blocked", "Issued", "seatOf", "guestOf", "Cancelled");
+    assertThat(bound).containsExactly("Blocked", "Issued", "seatOf", "guestOf", "Cancelled",
+        "requestedSeat");
     assertThat(bound).allSatisfy(symbol -> assertThat(model.symbol(symbol)).as(symbol)
         .isNotNull().isNotInstanceOf(Definition.class));
   }
@@ -126,7 +137,7 @@ class VerificationRunAcceptanceTest {
 
     assertThat(run.all("axiom")).extracting(row -> row.get(0) + " " + row.get(1))
         .containsExactly("office.A1 HELD", "office.A2 VIOLATED", "office.A3 NOT EXERCISED",
-            "office.A4 NOT BOUND");
+            "office.A4 NOT BOUND", "office.A5 HELD", "office.A6 NOT EXERCISED");
   }
 
   @Test

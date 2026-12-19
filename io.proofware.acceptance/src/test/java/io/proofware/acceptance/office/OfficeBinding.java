@@ -5,9 +5,10 @@ import io.proofware.Probes;
 import java.util.Set;
 
 /**
- * Binds five symbols of {@link OfficeModel} to events of {@link BoxOffice}.
+ * Binds six symbols of {@link OfficeModel} to events of {@link BoxOffice}.
  *
- * <p>A world is one box office. {@code Refunded} is left unbound on purpose. The judgements of this
+ * <p>A world is one box office. {@code Refunded} is left unbound on purpose. {@code requestedSeat}
+ * is declared, but no probe reports it: the box office has no waiting list. The judgements of this
  * binding: a ticket is issued when {@code issue} returns it, not when it is constructed; a seat is
  * named by its label; a ticket is named by its identity.
  */
@@ -20,7 +21,7 @@ public final class OfficeBinding implements Binding {
 
   @Override
   public void bind(Probes probes) {
-    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled");
+    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled", "requestedSeat");
 
     probes.onReturn(OFFICE, "<init>", (call, facts) -> {
       facts.world(call.self());

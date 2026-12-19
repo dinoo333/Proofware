@@ -18,7 +18,7 @@ public final class FaultyOfficeBinding implements Binding {
 
   @Override
   public void bind(Probes probes) {
-    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled");
+    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled", "requestedSeat");
 
     probes.onReturn(OFFICE, "<init>", (call, facts) -> {
       facts.world(call.self());

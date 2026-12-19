@@ -41,6 +41,10 @@
   an acceptance test. Three recordings replace the one; traces and summaries carry
   `maven.build.timestamp`. `bindingReportsOnlySymbolsTheModelDeclares` reads the `bound symbol`
   rows instead of calling the binding with a stub.
+- 2026-12-19 / Code agent: `OfficeModel` has two axioms without a premise. `office.A5` is HELD in
+  every recording. `office.A6` is NOT EXERCISED in every recording: `OfficeBinding` and
+  `FaultyOfficeBinding` declare `requestedSeat`, but `BoxOffice` has no waiting list, so no world
+  gives sort `Request` a value.
 
 ## 5 AI Invariants: correctness, precision, testability
 
