@@ -17,6 +17,15 @@
   `model()`.
 - Self-check binding probes by string: `CheckerBinding` names checker classes by string constants,
   so loading the binding at `premain` loads no checker class before the agent instruments it.
+- Self-check failure policy: the self-check is a test of Proofware's own build, not a product use
+  case. `SelfCheckPolicy.judge` runs `Main.run` on the self-check trace and reads the machine report
+  that run names; it adds no exit status and no option to the checker. The build fails when the run
+  names no machine report, the report cannot be read, it has a `cause` row (model or trace cannot be
+  used), an axiom is not HELD (VIOLATED, NOT BOUND or NOT EXERCISED), the `result unreliable` row is
+  missing, repeated or `true` (recorder fault), a bound symbol is never true without a written reason
+  in `NeverTrueReasons`, or a written reason is stale (its symbol is true in some world or no longer
+  bound). A written reason waives only the build failure; the checker's report still names the
+  symbol. `SelfCheckJudge` applies the policy to the recorded trace in `self-check-judge`.
 
 ## 3 Coding problems
 
@@ -26,7 +35,9 @@
   build left. The self-check's trace and summary files carry `maven.build.timestamp` in their names,
   so a stale trace is never judged and a stale summary never merged. Status: solved in core.
   `io.proofware.acceptance/pom.xml` keeps fixed summary names, so after a failed acceptance build the
-  next one fails until `clean`. Status: open.
+  next one fails until `clean`. Status: open. "TODO Each acceptance scenario writes its own trace
+  and failsafe summary under a name that carries `maven.build.timestamp`, so a stale file from an
+  earlier build is never judged or merged."
 - Residual coupling of the self-check to checker internals. Status: accepted, guarded.
   - `CheckerBinding` names private methods: `Checker.judge`, `Evaluation.holds`, plus `Main.run`,
     `Checker.check` and `Report.text`. It opens a world only on the six-argument `Main.run`, which
@@ -122,3 +133,17 @@
   report in the directory and assert the status, no path line, no temporary file and the earlier
   report kept; `MainTest#unwritableMachineReportOfCleanRunGivesExitStatusFour` asserts it is
   byte-identical.
+- Every build failure the self-check failure policy names has a test in `SelfCheckPolicyTest`:
+  `violatedAxiomFailsTheBuild`, `notBoundAxiomFailsTheBuild`, `notExercisedAxiomFailsTheBuild`,
+  `modelOrTraceThatCannotBeUsedFailsTheBuild`, `recorderFaultFailsTheBuild`,
+  `neverTrueSymbolWithoutReasonFailsTheBuild`, `staleReasonFailsTheBuild`.
+  `SelfCheckJudge#selfCheckFindsNothingThatFailsTheBuild` runs the policy on the build's own trace.
+  `SelfCheckJudge#selfCheckReportSaysOnlyThatNoViolationWasFoundInThisTrace` asserts the report of a
+  self-check that fails nothing claims only that no violation was found in this trace.
+  `CheckerBindingTest#everyProbedMethodExists`, `#probedClassesAreCheckerClassesOnly` and
+  `#boundSymbolsAreTheDeclaredSymbolsOfTheModel` assert the binding matches the checker and the model.
+  `MainCodeTest#mainCodeNamesNothingOfTheSelfCheck` asserts the main code names nothing of it.
+- A HELD verdict of the self-check is additional evidence, never the proof, that the checker
+  behaves as specified. A test that does not rely on the self-check confirms the checker still gives
+  VIOLATED to the axiom a known defect breaks:
+  `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture` in `io.proofware.acceptance`.

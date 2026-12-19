@@ -107,11 +107,41 @@ Description: The checker, its report and its command line. A closed leaf: nothin
 
 Description: A sample system with a known defect, its model class, its binding and its fixtures. It uses
 the product as a project would: in test scope, through the model DSL, the agent and the checker.
+"TODO A second sample system may be added; each sample has its own model class, binding and fixtures."
+"TODO Each acceptance recording (run-defect, run-clean, run-faulty) runs with the packaged core JAR as the
+agent and writes its own trace, named with a timestamp; no two scenarios with conflicting verdicts share a
+trace."
+"TODO The checker runs in the test JVM through its command-line entry point. A child JVM, started on the
+test classpath with the agent path the pom gives, is used only to observe an exit status, a working
+directory, several JVMs or the start of the agent."
 
 ### Layer: Self-check — io.proofware.selfcheck
 
-Description: Core test scope only. Proofware's model and binding of its own checker, recorded while the
-checker's tests run and judged in Proofware's build. The main code and the JAR hold nothing for it.
+Description: Core test scope only. A test of Proofware's own build, not a product use case: Proofware
+records its own checker and checks that recording against a model of that checker. It is the proof that
+Proofware is consistent with itself, so its failure fails the build. The main code and the JAR hold
+nothing for it.
+
+Components:
+- Checker model: the model of what one check must do. One world is one check.
+- Checker binding: binds that model's symbols to events of the checking layer.
+- Record stage: after packaging, every `*Test` class of `io.proofware.check` runs with the packaged JAR as
+  the agent and the checker binding, and writes one trace named with the build timestamp.
+- Judge stage: afterwards, without the agent, the checker of this build checks that trace against the
+  checker model by calling the checker's command-line entry point in the test JVM. It first confirms the
+  trace is this build's recording: not older than the packaged JAR, every world named by a test, every
+  `*Test` class of `io.proofware.check` recorded, and facts recorded by the probes of the checker binding
+  at code locations in each of three checker methods: the judging of one axiom, the command-line entry
+  point and the evaluation of a formula.
+- Failure policy: reads the machine report of the judge stage. The build fails when the input cannot be
+  used, no machine report is named, the machine report cannot be read, an axiom is not HELD, the trace
+  holds a recorder fault, a bound symbol is never true without a written reason, or a written reason
+  names a symbol that is true in some world or no longer bound. Its tests are listed in the core
+  implementation notes.
+- Main-code guard: a test that the main sources and classes name nothing of the self-check.
+
+The build passes only when both stages pass. A planted defect found by the acceptance suite shows the
+checker still reports VIOLATED without relying on the self-check.
 
 ---
 
@@ -207,8 +237,13 @@ Scenarios:
   both halves in the same commit.
 - `io.proofware.acceptance` uses the product only as a project would: the binding API and the model DSL in
   test scope, the agent on the command line of the test JVM, and the checker on a finished trace.
+- "TODO `io.proofware.acceptance` depends on no test class of `io.proofware.core`, and uses no
+  package-private member, reflection, shim or shared test code. No main-code option, hook or exit status
+  exists for it, the check execution never carries the agent, and no test mocks the command-line entry
+  point, the checker, the recorder or the agent."
 - `io.proofware.selfcheck` lives in core test scope only. The main code and the JAR hold nothing for it.
 - The self-check's binding probes only classes of `io.proofware.check`. It binds no method of
   `io.proofware.agent` and no method that the recorder or a probe calls.
 - The self-check's failure policy reads the report in Proofware's build. It adds no exit status and no
   option to the checker.
+- The self-check's judge stage runs without the agent, on the trace of the record stage of the same build.

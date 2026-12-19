@@ -6,6 +6,9 @@ Structure per business use case: **Role → Business Use Case (+ Value, linked t
 A system use case is described once, in [`architecture.md`](architecture.md). This file points at it and
 never restates it. Terms are defined in [`domain_spec.md`](domain_spec.md).
 
+An acceptance test exercises a business use case: it shows that an acceptance criterion holds.
+A unit test covers the behaviour of a class and is not an acceptance test.
+
 ---
 
 ## As a Developer
@@ -143,8 +146,7 @@ class by name; command line and exit status); `io.proofware.check.MachineReport`
 **Acceptance criteria:**
 - Given a project that uses the product, when its code under check is read, then it holds no statement
   that exists for the product.
-- Given a normal run, when a bound class is loaded, then its bytecode is the bytecode the compiler
-  produced.
+- Given a normal run of the code under check, when it ends, then it has loaded no class of Proofware.
 
 **Sequence diagram:** Not yet drawn.
 
@@ -153,66 +155,6 @@ refers to nothing of the product. `io.proofware.acceptance/pom.xml` declares the
 only.
 
 **Existing test coverage:** Not yet covered by a test.
-
-### Check Proofware against its own model
-
-**Value:** so that a change that makes Proofware's tested behaviour differ from its own model fails
-Proofware's build.
-
-**System use cases:** [Record a Verification Run](architecture.md#use-case-record-a-verification-run),
-[Check a Trace](architecture.md#use-case-check-a-trace).
-
-**Acceptance criteria:**
-- Given Proofware's model class provides a model of the checker's behaviour, when Proofware's build runs, then
-  Proofware's checker tests are verification runs with the agent and a binding over the checker, and the
-  checker built in the same build judges their traces against that model. Only runs that call the
-  checker are recorded. This is the self-check.
-- Given an axiom of Proofware's model is VIOLATED, when the self-check ends, then Proofware's build
-  fails.
-- Given an axiom of Proofware's model is NOT BOUND or NOT EXERCISED, when the self-check ends, then Proofware's build fails.
-- Given Proofware's model class or a trace of the self-check cannot be used, or a trace holds a recorder
-  fault, when the self-check ends, then Proofware's build fails.
-- Given a bound symbol was never true in any world of the self-check and the developer has not written
-  down why that symbol may stay never true, when the self-check ends, then Proofware's build fails. A
-  written reason waives only the build failure; the checker's report still names the symbol.
-- Given the developer has written down why a bound symbol may stay never true, and that symbol is now
-  true in some world of the self-check or is no longer bound, when the self-check ends, then Proofware's
-  build fails.
-- Given the self-check finds nothing that fails the build, when the checker's report is written, then
-  its wording follows [Hunt for a counterexample](#hunt-for-a-counterexample).
-- Given Proofware's checker judges Proofware, when Proofware's build runs, then a test that asserts, and
-  does not rely on the self-check, confirms that the checker still gives VIOLATED to the axiom that a
-  known defect breaks.
-- Given an acceptance criterion of this use case, when it is credited as met, then a test that asserts
-  shows it. A HELD verdict of the self-check is additional evidence, never the proof.
-- Given Proofware's main code, when it is read, then it holds no statement that exists for the
-  self-check, as
-  [Ship production code that carries no part of the product](#ship-production-code-that-carries-no-part-of-the-product)
-  asks of every project.
-
-**Sequence diagram:** Not yet drawn.
-
-**Code:** `io.proofware.selfcheck` in the test scope of `io.proofware.core`: `CheckerModel`,
-`CheckerBinding`, `NeverTrueReasons`, `SelfCheckPolicy`, `SelfCheckJudge`. The failsafe executions
-`self-check-record` and `self-check-judge` in `io.proofware.core/pom.xml`. `MainCodeTest`
-(`io.proofware.core/src/test/java/io/proofware/selfcheck/MainCodeTest.java`), test
-`mainCodeNamesNothingOfTheSelfCheck`.
-
-**Existing test coverage:**
-- The self-check is wired: `SelfCheckJudge#traceIsTheRecordedRunOfTheCheckerTests`,
-  `CheckerBindingTest#everyProbedMethodExists`, `CheckerBindingTest#probedClassesAreCheckerClassesOnly`,
-  `CheckerBindingTest#boundSymbolsAreTheDeclaredSymbolsOfTheModel`.
-- Verdicts and inputs that fail the build: `SelfCheckPolicyTest#violatedAxiomFailsTheBuild`,
-  `SelfCheckPolicyTest#notBoundAxiomFailsTheBuild`, `SelfCheckPolicyTest#notExercisedAxiomFailsTheBuild`,
-  `SelfCheckPolicyTest#modelOrTraceThatCannotBeUsedFailsTheBuild`,
-  `SelfCheckPolicyTest#recorderFaultFailsTheBuild`,
-  `SelfCheckPolicyTest#neverTrueSymbolWithoutReasonFailsTheBuild`,
-  `SelfCheckPolicyTest#staleReasonFailsTheBuild`.
-- The build runs the self-check: `SelfCheckJudge#selfCheckFindsNothingThatFailsTheBuild`.
-- Known defect still VIOLATED: `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`.
-- The report of a self-check that fails nothing follows Hunt for a counterexample:
-  `SelfCheckJudge#selfCheckReportSaysOnlyThatNoViolationWasFoundInThisTrace`.
-- Main code holds nothing for the self-check: `MainCodeTest#mainCodeNamesNothingOfTheSelfCheck`.
 
 ---
 
