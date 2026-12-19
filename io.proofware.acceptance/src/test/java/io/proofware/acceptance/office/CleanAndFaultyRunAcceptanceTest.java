@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.proofware.check.Main;
 import java.io.IOException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -59,6 +60,16 @@ class CleanAndFaultyRunAcceptanceTest {
     assertThat(run.all("axiom")).noneSatisfy(row -> assertThat(row.get(1)).isEqualTo("VIOLATED"));
     assertThat(run.values("violation found")).containsExactly("false");
     assertThat(run.values("result unreliable")).containsExactly("true");
+  }
+
+  @Test
+  void waitingListAxiomIsNotExercisedInCleanAndFaultyRuns() throws IOException {
+    for (CheckRun run : new CheckRun[] {clean(), faulty()}) {
+      List<List<String>> rows = run.all("axiom").stream()
+          .filter(row -> row.getFirst().equals("office.A6")).toList();
+      assertThat(rows).containsExactly(
+          List.of("office.A6", "NOT EXERCISED", "no world gives the variables a value"));
+    }
   }
 
   @Test

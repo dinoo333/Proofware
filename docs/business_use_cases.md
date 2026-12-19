@@ -50,8 +50,9 @@ and return calls); `io.proofware.agent.Recorder` (runs the probes and writes the
   `VerificationRunAcceptanceTest#traceHoldsEachFactWithItsWorldItsOrderAndItsCodeLocation`,
   `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`. Unit test:
   `RecorderTest#factCarriesItsWorldItsOrderAndItsCodeLocation`.
-- Returns and throws as in a normal run: the methods of `BoxOfficeTest` pass while the agent is
-  attached, in the recordings run-defect, run-clean and run-faulty. `BoxOfficeTest#bookingTakenSeatIsRefused`
+- Returns and throws as in a normal run: the acceptance evidence is the runs of `BoxOfficeTest` in the
+  recordings run-defect, run-clean and run-faulty of `io.proofware.acceptance`. Each recording runs its
+  methods with the agent attached, and the build fails if one fails. `BoxOfficeTest#bookingTakenSeatIsRefused`
   and `BoxOfficeTest#bookingBlockedSeatIsRefused` cover throws. Unit test:
   `InstrumenterTest#instrumentedMethodsReturnAndThrowAsBefore`.
 - Probe failure and undeclared symbol:
@@ -200,9 +201,8 @@ an opinion from reading.
   is VIOLATED and the report names the fixture. The fixture needs no assertion.
 - Given a check finds no violation, when the report is written, then it says that no violation was
   found in that trace. It does not say the model is proven or the code conforms.
-- Given the product itself failed during the run in a way the trace shows, when the report is written,
-  then the failure is listed as a recorder fault and not as a violation, and the checker signals that
-  the result is unreliable.
+- Given a recorder fault occurred during the run, when the report is written, then the fault is listed
+  as a recorder fault and not as a violation, and the checker signals that the result is unreliable.
 
 **Sequence diagram:** Not yet drawn.
 

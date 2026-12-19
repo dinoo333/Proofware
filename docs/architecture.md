@@ -107,13 +107,19 @@ Description: The checker, its report and its command line. A closed leaf: nothin
 
 Description: A sample system with a known defect, its model class, its binding and its fixtures. It uses
 the product as a project would: in test scope, through the model DSL, the agent and the checker.
+The layer may also hold a second sample system besides this one.
 Each acceptance recording (run-defect, run-clean, run-faulty) runs with the packaged core JAR as the
 agent and writes its own trace, named with a timestamp; no two scenarios with conflicting verdicts share a
 trace.
 The checker runs in the test JVM through its command-line entry point. A child JVM, started on the
-test classpath with the agent path the pom gives, is used only to observe an exit status, a working
-directory, several JVMs, the start of the agent, or the classes a JVM without the agent loads, or to record a
-small run of its own with the agent and a fixture binding.
+test classpath with the agent path the pom gives, is used only to:
+- observe one of:
+  - an exit status;
+  - a working directory;
+  - several JVMs;
+  - the start of the agent;
+  - the classes a JVM without the agent loads;
+- record a small run of its own with the agent and a fixture binding.
 
 ### Layer: Self-check — io.proofware.selfcheck
 

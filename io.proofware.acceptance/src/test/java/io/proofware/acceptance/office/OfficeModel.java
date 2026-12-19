@@ -21,6 +21,11 @@ import java.util.List;
 /**
  * The model of the sample system {@link BoxOffice}. It is a fixture of the acceptance test: each
  * axiom is there to show one verdict. A state is a moment of one box office.
+ *
+ * <p>The model describes a waiting list ({@code Request}, {@code requestedSeat},
+ * {@code office.A6}) that {@link BoxOffice} does not have yet. A model can state rules of a feature
+ * before the code implements it; until then no world gives a request a value, and
+ * {@code office.A6} is NOT EXERCISED.
  */
 public final class OfficeModel {
 

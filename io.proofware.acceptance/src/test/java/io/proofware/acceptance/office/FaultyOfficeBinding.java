@@ -8,6 +8,10 @@ import java.util.Set;
  * A binding of {@link OfficeModel} with two mistakes a developer can make: the probe of
  * {@code issue} reads its ticket from the wrong place, and the probe of {@code book} reports
  * {@code Booked}, a symbol it did not declare. Both probes fail when they run.
+ *
+ * <p>{@code requestedSeat} is declared without a probe, as in {@link OfficeBinding}. This is not a
+ * mistake: the declaration binds {@code office.A6}, which is then NOT EXERCISED, because
+ * {@link BoxOffice} has no waiting list.
  */
 public final class FaultyOfficeBinding implements Binding {
   // The class literal loads BoxOffice before the agent instruments it.

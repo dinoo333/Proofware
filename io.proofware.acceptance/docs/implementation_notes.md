@@ -22,6 +22,23 @@
 - Failures come from real artefacts: a class name that does not exist, a class with no `model()`,
   model classes the DSL rejects, a file that is not a trace, a read-only reports directory, probes
   that throw, concurrent JVMs.
+- Self-check coverage: how much of `io.proofware.selfcheck.CheckerModel` the acceptance tests
+  exercise. Run from the repo root, with `<jar>` the core JAR and `<tc>` the core
+  `target/test-classes`:
+  1. `mvn -q -pl io.proofware.core install -DskipTests`, so `<jar>` and `<tc>` match the sources.
+  2. `mvn -pl io.proofware.acceptance verify -DargLine="-javaagent:<jar>=io.proofware.selfcheck.CheckerBinding,<trace>"
+     -Dmaven.test.additionalClasspath=<tc>`. Only the `check` execution takes this `argLine`; the
+     three recordings keep their own.
+  3. `java -cp <jar>:<tc> io.proofware.check.Main io.proofware.selfcheck.CheckerModel <trace>`, from
+     a directory outside the repo: the machine report goes to `target/proofware-reports` of the
+     working directory.
+
+  Read a NOT EXERCISED axiom as "no test in the `check` JVM reaches it", not as "untested". The trace
+  records only the `check` JVM; a `ChildJvm` run is not recorded. On 2026-12-19 the trace had 25
+  worlds, all from `CleanAndFaultyRunAcceptanceTest`, `UnusableInputAcceptanceTest` and
+  `VerificationRunAcceptanceTest`. 15 of the 16 axioms were HELD. `pw.A19` (exit status 4) was NOT
+  EXERCISED; `CheckerProcessAcceptanceTest#machineReportThatCannotBeWrittenFailsTheBuild` reaches it
+  in a child JVM.
 
 ## 3 Coding problems
 
@@ -45,6 +62,12 @@
   every recording. `office.A6` is NOT EXERCISED in every recording: `OfficeBinding` and
   `FaultyOfficeBinding` declare `requestedSeat`, but `BoxOffice` has no waiting list, so no world
   gives sort `Request` a value.
+- 2026-12-19 / Code agent: `CleanAndFaultyRunAcceptanceTest` pins `office.A6` as NOT EXERCISED in
+  run-clean and run-faulty. `malformedTrace` pins the full cause. The Javadoc of `OfficeModel`,
+  `NarrowOfficeModel` and `FaultyOfficeBinding` names the waiting list the sample lacks, the
+  symbols the narrow model leaves out, and why `requestedSeat` has no probe.
+- 2026-12-19 / Code agent: Section 2 says how to measure self-check coverage and how to read the
+  result.
 
 ## 5 AI Invariants: correctness, precision, testability
 

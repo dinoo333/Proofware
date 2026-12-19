@@ -95,8 +95,8 @@ office.A4  NOT BOUND      Refunded
   and the code location of each fact involved.
 - `office.A3` is NOT EXERCISED: no world cancelled the show, so the premise was never true.
 - `office.A4` is NOT BOUND: the binding does not declare `Refunded`, so the axiom was not checked.
-- `office.A5` has no premise. It is HELD: it was evaluated in all 6 worlds, and the show was never
-  cancelled.
+- `office.A5` has no premise. It is HELD: it was evaluated in all 6 worlds, and the show is not cancelled
+  in any of them.
 - `office.A6` has no premise. It is NOT EXERCISED: no world has a waiting-list request, so its variable
   `r` never got a value.
 

@@ -64,10 +64,8 @@ class UnusableInputAcceptanceTest {
     Path malformed = Files.writeString(dir.resolve("seats.jsonl"), "A1,B2\n",
         StandardCharsets.UTF_8);
 
-    CheckRun run = CheckRun.of(OfficeModel.class.getName(), malformed.toString());
-
-    assertUnusable(run, run.errors().lines().findFirst().orElseThrow());
-    assertThat(run.values("cause").getFirst()).startsWith("proofware: ");
+    assertUnusable(CheckRun.of(OfficeModel.class.getName(), malformed.toString()),
+        "proofware: line 1: unexpected 'A' at column 1");
   }
 
   @Test

@@ -4,12 +4,18 @@ import io.proofware.model.Model;
 import java.util.List;
 
 /**
- * A model of the box office that does not declare {@code Cancelled}, which OfficeBinding reports.
+ * A model of the box office that does not declare {@code Cancelled}, {@code Refunded},
+ * {@code Request} or {@code requestedSeat}. Of these, {@link OfficeBinding} reports
+ * {@code Cancelled} and {@code requestedSeat}.
+ *
+ * <p>The checker reads the bound symbols in the order the binding declares them and stops at the
+ * first one the model does not declare. {@code Cancelled} comes before {@code requestedSeat}, so
+ * the cause names {@code Cancelled}. A test that expects that cause depends on this order.
  */
 public final class NarrowOfficeModel {
   private NarrowOfficeModel() {}
 
-  /** Returns the model without {@code Cancelled} and without the axiom that uses it. */
+  /** Returns the model with only the axioms {@code office.A1} and {@code office.A2}. */
   public static Model model() {
     return Model.of(
         List.of(OfficeModel.SEAT, OfficeModel.GUEST, OfficeModel.TICKET, OfficeModel.BLOCKED,

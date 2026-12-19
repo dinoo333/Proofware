@@ -577,7 +577,8 @@ The exit status is 1. Read it like this:
 - `office.A3` is NOT EXERCISED. No test cancels the show, so `Cancelled(s1)` is never true.
   `Cancelled` is also listed as a bound symbol never true in any world.
 - `office.A4` is NOT BOUND. The binding does not declare `Refunded`.
-- `office.A5` has no premise. It is HELD. It was evaluated in all 6 worlds, and no test cancels the show.
+- `office.A5` has no premise. It is HELD. It was evaluated in all 6 worlds, and the show is not cancelled
+  in any of them.
 - `office.A6` has no premise. It is NOT EXERCISED. The box office has no waiting list, so no world gives
   a value to its variable `r` of sort `Request`. `requestedSeat` is also listed as a bound symbol never
   true in any world.
