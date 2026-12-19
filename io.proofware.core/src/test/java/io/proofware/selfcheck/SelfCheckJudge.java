@@ -61,7 +61,7 @@ class SelfCheckJudge {
   @Test
   void selfCheckFindsNothingThatFailsTheBuild() {
     SelfCheckPolicy.Outcome outcome =
-        SelfCheckPolicy.judge(CheckerModel::model, TRACE, NeverTrueReasons.REASONS);
+        SelfCheckPolicy.judge(CheckerModel.class.getName(), TRACE, NeverTrueReasons.REASONS);
 
     System.out.println("self-check report:\n" + outcome.report());
     assertThat(outcome.failures()).as(outcome.report()).isEmpty();
@@ -70,7 +70,7 @@ class SelfCheckJudge {
   @Test
   void selfCheckReportSaysOnlyThatNoViolationWasFoundInThisTrace() {
     SelfCheckPolicy.Outcome outcome =
-        SelfCheckPolicy.judge(CheckerModel::model, TRACE, NeverTrueReasons.REASONS);
+        SelfCheckPolicy.judge(CheckerModel.class.getName(), TRACE, NeverTrueReasons.REASONS);
 
     assertThat(outcome.failures()).as("precondition: the self-check fails nothing").isEmpty();
     assertThat(outcome.report().lines().filter(line -> line.startsWith("result: ")))

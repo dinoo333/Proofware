@@ -72,9 +72,6 @@ public final class CheckerBinding implements Binding {
     });
 
     probes.onEnter(CHECKER, "check", (call, facts) -> {
-      if (call.args().length != 3) {
-        return;
-      }
       if (!onStack(MAIN, "run")) {
         open(facts);
       }
@@ -84,9 +81,6 @@ public final class CheckerBinding implements Binding {
       inputs(model, trace, only, facts);
     });
     probes.onReturn(CHECKER, "check", (call, facts) -> {
-      if (call.args().length != 3) {
-        return;
-      }
       facts.fact("Reported");
       for (String symbol : ((Report) call.result()).neverTrue()) {
         facts.fact("NamedNeverTrue", symbol);

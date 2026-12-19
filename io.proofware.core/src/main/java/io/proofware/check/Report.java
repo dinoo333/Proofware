@@ -43,7 +43,7 @@ public final class Report {
   }
 
   /** Returns the entries, in the order of the axioms of the model. */
-  public List<Entry> entries() {
+  List<Entry> entries() {
     return entries;
   }
 
@@ -52,18 +52,18 @@ public final class Report {
    *
    * @throws NoSuchElementException when the report has no entry for {@code id}
    */
-  public Entry entry(String id) {
+  Entry entry(String id) {
     return entries.stream().filter(entry -> entry.id().equals(id)).findFirst()
         .orElseThrow(() -> new NoSuchElementException("no entry for " + id));
   }
 
   /** Returns the number of worlds the trace holds. */
-  public int worlds() {
+  int worlds() {
     return worlds;
   }
 
   /** Returns the recorder faults the trace lists. */
-  public List<String> faults() {
+  List<String> faults() {
     return faults;
   }
 
@@ -98,7 +98,7 @@ public final class Report {
   }
 
   /** Returns true when at least one axiom is VIOLATED. */
-  public boolean violated() {
+  boolean violated() {
     return count(Verdict.VIOLATED) > 0;
   }
 
@@ -108,12 +108,12 @@ public final class Report {
    * <p>A recorder fault is a listed fault, a failed probe, a fact dropped outside a world, or a
    * trace that was not closed.
    */
-  public boolean unreliable() {
+  boolean unreliable() {
     return !closed || dropped > 0 || probeFailures > 0 || !faults.isEmpty();
   }
 
   /** Returns the report as text. */
-  public String text() {
+  String text() {
     List<String> lines = new ArrayList<>();
     lines.add(closed
         ? "trace: " + worlds + " worlds, " + dropped + " facts dropped outside a world, "

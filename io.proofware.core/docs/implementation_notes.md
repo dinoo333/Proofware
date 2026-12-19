@@ -33,6 +33,9 @@
     every run passes once; it records `Exit0` to `Exit4` from its return. A rename makes `CheckerBindingTest#everyProbedMethodExists`
     fail, and the symbols it reported become never true or NOT BOUND, which the policy fails.
   - `Checker.judge` must have one overload: its entry probe reads argument 0 as an `Axiom`.
+  - `CheckerBinding` casts the return of `Checker.check` to `Report` and of `Checker.judge` to
+    `Report.Entry`, so `Report`, `Report.Entry`, its accessors, `Verdict` and `Report.neverTrue` stay
+    public. Every other member of `Checker` and `Report` is package-private.
   - `PremiseTrue` is the top-level `Evaluation.holds` returning true for the last premise conjunct.
     `Valued` is the top-level `Evaluation.holds` entered with the conclusion of an axiom without a
     premise. Top-level means exactly one `holds` frame on the stack. Formulas are matched by
@@ -55,6 +58,10 @@
 - 2026-12-18 / Code agent: The checker writes a machine report for every run and prints its path on
   the error stream; exit status 4 means it could not be written. The self-check model gains `Exit4`
   and pw.A19; pw.A5 and pw.A6 allow 4.
+- 2026-12-18 / Code agent: The two-argument `Checker.check` is deleted. The three-argument
+  `Checker.check` and `Report.entries`, `entry`, `worlds`, `faults`, `violated`, `unreliable` and
+  `text` are package-private. `SelfCheckPolicy` and `VerificationRunAcceptanceTest` run `Main.run`
+  and read its text output and machine report; `SelfCheckPolicy.judge` takes a model class name.
 
 ## 5 AI Invariants: correctness, precision, testability
 
@@ -90,8 +97,10 @@
   `MainTest#fieldsHoldingCommaBackslashAndLineBreaksReadBackUnchanged` reads them back unchanged.
 - The public `Main.run(args, out, err)` calls the package-private
   `Main.run(args, out, err, base, clock, pid)`. `MainTest` calls the second one with a `@TempDir`, a
-  fixed clock and a fixed pid, so it knows each file name. `VerificationRunAcceptanceTest` calls the
-  public one and leaves a file in the acceptance module's `target`.
+  fixed clock and a fixed pid, so it knows each file name. `VerificationRunAcceptanceTest` and
+  `SelfCheckPolicy` call the public one and leave files in their module's `target`. Each reads the
+  report at the path its run printed on stderr, through its module's test class `CheckRun`; the two
+  copies are identical because no test code is shared between modules.
 - Names are unique: the pid separates JVMs, and within one JVM `MachineReport` keeps, under a lock,
   the last millisecond it used per reports directory and uses one past it when the clock has not
   moved on. The time in a name can therefore be a few milliseconds later than the clock.

@@ -1,20 +1,10 @@
 package io.proofware.selfcheck;
 
-import static io.proofware.model.Dsl.STATE;
-import static io.proofware.model.Dsl.axiom;
-import static io.proofware.model.Dsl.pred;
-import static io.proofware.model.Dsl.sort;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.proofware.check.Checker;
-import io.proofware.check.Report;
-import io.proofware.model.Model;
-import io.proofware.model.ModelException;
-import io.proofware.model.Pred2;
-import io.proofware.model.Sort;
-import io.proofware.model.State;
-import io.proofware.model.Var;
 import io.proofware.trace.TraceRecord;
+import io.proofware.trace.TraceWriter;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,22 +13,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class SelfCheckPolicyTest {
-  private interface Order {}
-
-  private static final Sort<Order> ORDER = sort("t.V1", "Order");
-  private static final Pred2<State, Order> PAID = pred("t.V2", "Paid", STATE, ORDER);
-  private static final Pred2<State, Order> SHIPPED = pred("t.V3", "Shipped", STATE, ORDER);
-  private static final Pred2<State, Order> REFUNDED = pred("t.V4", "Refunded", STATE, ORDER);
-  private static final Var<State> S = STATE.var("s");
-  private static final Var<Order> O = ORDER.var("o");
-  private static final Model SHOP = Model.of(List.of(ORDER, PAID, SHIPPED, REFUNDED),
-      List.of(axiom("t.A1").forAll(S, O).holds(SHIPPED.of(S, O).implies(PAID.of(S, O)))
-          .gloss("Only a paid order is shipped.")));
+  private static final String SHOP = ShopModel.class.getName();
 
   @TempDir
   Path directory;
 
-  private static Report check(List<String> bound, TraceRecord... records) {
+  private Path trace(List<String> bound, TraceRecord... records) throws IOException {
     List<TraceRecord> trace = new ArrayList<>();
     trace.add(new TraceRecord.Bound(bound));
     trace.add(new TraceRecord.WorldOpened(1, "ShopTest#run"));
@@ -46,43 +26,56 @@ class SelfCheckPolicyTest {
     if (!(trace.getLast() instanceof TraceRecord.End)) {
       trace.add(new TraceRecord.End(0, 0));
     }
-    return Checker.check(SHOP, trace);
+    Path file = directory.resolve("trace.jsonl");
+    try (TraceWriter writer = new TraceWriter(file)) {
+      for (TraceRecord record : trace) {
+        writer.write(record);
+      }
+    }
+    return file;
   }
 
   private static TraceRecord.Fact fact(int sequence, String symbol) {
     return new TraceRecord.Fact(1, sequence, symbol, List.of("o1"), "shop.Till.act:1");
   }
 
-  private static Report clean() {
-    return check(List.of("Paid", "Shipped"), fact(1, "Paid"), fact(2, "Shipped"));
+  private Path clean() throws IOException {
+    return trace(List.of("Paid", "Shipped"), fact(1, "Paid"), fact(2, "Shipped"));
+  }
+
+  private static List<String> failures(Path trace, Map<String, String> reasons) {
+    return SelfCheckPolicy.judge(SHOP, trace, reasons).failures();
   }
 
   @Test
-  void cleanReportFailsNothing() {
-    assertThat(SelfCheckPolicy.failures(clean(), Map.of())).isEmpty();
+  void cleanReportFailsNothing() throws IOException {
+    SelfCheckPolicy.Outcome outcome = SelfCheckPolicy.judge(SHOP, clean(), Map.of());
+
+    assertThat(outcome.failures()).isEmpty();
+    assertThat(outcome.report()).startsWith("trace: 1 worlds")
+        .contains("result: no violation found in this trace");
   }
 
   @Test
-  void violatedAxiomFailsTheBuild() {
-    Report report = check(List.of("Paid", "Shipped"), fact(1, "Shipped"), fact(2, "Paid"));
+  void violatedAxiomFailsTheBuild() throws IOException {
+    Path trace = trace(List.of("Paid", "Shipped"), fact(1, "Shipped"), fact(2, "Paid"));
 
-    assertThat(SelfCheckPolicy.failures(report, Map.of()))
+    assertThat(failures(trace, Map.of()))
         .singleElement().asString().startsWith("t.A1 is VIOLATED: ");
   }
 
   @Test
-  void notBoundAxiomFailsTheBuild() {
-    Report report = check(List.of("Shipped"), fact(1, "Shipped"));
+  void notBoundAxiomFailsTheBuild() throws IOException {
+    Path trace = trace(List.of("Shipped"), fact(1, "Shipped"));
 
-    assertThat(SelfCheckPolicy.failures(report, Map.of()))
-        .containsExactly("t.A1 is NOT BOUND: Paid");
+    assertThat(failures(trace, Map.of())).containsExactly("t.A1 is NOT BOUND: Paid");
   }
 
   @Test
-  void notExercisedAxiomFailsTheBuild() {
-    Report report = check(List.of("Paid", "Shipped"), fact(1, "Paid"));
+  void notExercisedAxiomFailsTheBuild() throws IOException {
+    Path trace = trace(List.of("Paid", "Shipped"), fact(1, "Paid"));
 
-    assertThat(SelfCheckPolicy.failures(report, Map.of("Shipped", "no reason needed here")))
+    assertThat(failures(trace, Map.of("Shipped", "no reason needed here")))
         .containsExactly("t.A1 is NOT EXERCISED: premise never true; first part never met: "
             + "Shipped(s,o)");
   }
@@ -91,45 +84,55 @@ class SelfCheckPolicyTest {
   void modelOrTraceThatCannotBeUsedFailsTheBuild() {
     Path missing = directory.resolve("missing.jsonl");
 
-    assertThat(SelfCheckPolicy.judge(() -> SHOP, missing, Map.of()).failures())
-        .singleElement().asString()
-        .startsWith("the input of the self-check cannot be used: "
-            + "java.nio.file.NoSuchFileException");
-    assertThat(SelfCheckPolicy.judge(() -> {
-      throw new ModelException("variable o is not bound by a quantifier in axiom t.A1");
-    }, missing, Map.of()).failures())
-        .containsExactly("the input of the self-check cannot be used: io.proofware.model."
-            + "ModelException: variable o is not bound by a quantifier in axiom t.A1");
+    SelfCheckPolicy.Outcome noTrace = SelfCheckPolicy.judge(SHOP, missing, Map.of());
+    assertThat(noTrace.report()).isEmpty();
+    assertThat(noTrace.failures()).containsExactly(
+        "the input of the self-check cannot be used: proofware: cannot read " + missing);
+    assertThat(SelfCheckPolicy.judge(ShopModel.Rejected.class.getName(), missing, Map.of())
+        .failures()).containsExactly("the input of the self-check cannot be used: proofware: the "
+            + "model is rejected: variable o is not bound by a quantifier in axiom t.A1");
   }
 
   @Test
-  void recorderFaultFailsTheBuild() {
-    Report report = check(List.of("Paid", "Shipped"), new TraceRecord.Fault("probe failed"),
+  void recorderFaultFailsTheBuild() throws IOException {
+    Path trace = trace(List.of("Paid", "Shipped"), new TraceRecord.Fault("probe failed, twice"),
         fact(1, "Paid"), fact(2, "Shipped"));
 
-    assertThat(SelfCheckPolicy.failures(report, Map.of()))
-        .containsExactly("the trace holds a recorder fault: probe failed");
+    assertThat(failures(trace, Map.of()))
+        .containsExactly("the trace holds a recorder fault: probe failed, twice");
+    CheckRun noUnreliableRow = new CheckRun(0, "", "", directory, List.of());
+    assertThat(SelfCheckPolicy.failures(noUnreliableRow, Map.of())).containsExactly(
+        "the machine report has 0 \"result unreliable\" rows; expected exactly 1");
   }
 
   @Test
-  void neverTrueSymbolWithoutReasonFailsTheBuild() {
-    Report report = check(List.of("Paid", "Shipped", "Refunded"), fact(1, "Paid"),
+  void neverTrueSymbolWithoutReasonFailsTheBuild() throws IOException {
+    Path trace = trace(List.of("Paid", "Shipped", "Refunded"), fact(1, "Paid"),
         fact(2, "Shipped"));
 
-    assertThat(SelfCheckPolicy.failures(report, Map.of())).containsExactly(
+    assertThat(failures(trace, Map.of())).containsExactly(
         "bound symbol Refunded was never true, and no reason is written down");
-    assertThat(SelfCheckPolicy.failures(report, Map.of("Refunded", "no test refunds"))).isEmpty();
-    assertThat(report.neverTrue()).containsExactly("Refunded");
+    assertThat(failures(trace, Map.of("Refunded", "no test refunds"))).isEmpty();
+    assertThat(CheckRun.of(SHOP, trace.toString()).values("bound symbol never true"))
+        .containsExactly("Refunded");
   }
 
   @Test
-  void staleReasonFailsTheBuild() {
-    Report report = clean();
+  void staleReasonFailsTheBuild() throws IOException {
+    Path trace = clean();
 
-    assertThat(SelfCheckPolicy.failures(report, Map.of("Paid", "was never paid"))).containsExactly(
+    assertThat(failures(trace, Map.of("Paid", "was never paid"))).containsExactly(
         "the written reason for Paid is stale: Paid is true in some world or is no longer bound");
-    assertThat(SelfCheckPolicy.failures(report, Map.of("Refunded", "not bound"))).containsExactly(
+    assertThat(failures(trace, Map.of("Refunded", "not bound"))).containsExactly(
         "the written reason for Refunded is stale: Refunded is true in some world or is no longer "
             + "bound");
+  }
+
+  @Test
+  void machineReportFieldsAreDecoded() {
+    assertThat(CheckRun.rows("recorder fault,a\\,b \\\\ c\\nd\\re\naxiom,t.A1,HELD,x\n"))
+        .containsExactly(List.of("recorder fault", "a,b \\ c\nd\re"),
+            List.of("axiom", "t.A1", "HELD", "x"));
+    assertThat(CheckRun.rows("")).isEmpty();
   }
 }

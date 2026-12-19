@@ -35,21 +35,12 @@ public final class Checker {
   }
 
   /**
-   * Checks every axiom of {@code model} over {@code trace}.
-   *
-   * @throws CheckInputException when the trace does not fit the model
-   */
-  public static Report check(Model model, List<TraceRecord> trace) {
-    return check(model, trace, Set.of());
-  }
-
-  /**
    * Checks the axioms of {@code model} named in {@code only}, or every axiom when it is empty.
    *
    * @throws CheckInputException when the trace does not fit the model, or {@code only} names an
    *     axiom identifier the model does not hold
    */
-  public static Report check(Model model, List<TraceRecord> trace, Set<String> only) {
+  static Report check(Model model, List<TraceRecord> trace, Set<String> only) {
     Set<String> unknown = new LinkedHashSet<>(only);
     model.axioms().forEach(axiom -> unknown.remove(axiom.id()));
     if (!unknown.isEmpty()) {

@@ -96,7 +96,7 @@ class CheckerTest {
 
   @Test
   void everyAxiomGetsExactlyOneVerdict() {
-    Report report = Checker.check(SHOP, shopTrace());
+    Report report = Checker.check(SHOP, shopTrace(), Set.of());
 
     assertThat(report.entries()).extracting(Report.Entry::id).containsExactly(
         "shop.A1", "shop.A2", "shop.A3", "shop.A4");
@@ -109,7 +109,7 @@ class CheckerTest {
 
   @Test
   void violationNamesTestValuesAndCodeLocations() {
-    Report.Entry entry = Checker.check(SHOP, shopTrace()).entry("shop.A1");
+    Report.Entry entry = Checker.check(SHOP, shopTrace(), Set.of()).entry("shop.A1");
 
     assertThat(entry.verdict()).isEqualTo(Verdict.VIOLATED);
     assertThat(entry.lines()).containsExactly(
@@ -121,7 +121,7 @@ class CheckerTest {
 
   @Test
   void heldAxiomSaysInHowManyWorldsItsPremiseWasTrue() {
-    Report.Entry entry = Checker.check(SHOP, shopTrace()).entry("shop.A2");
+    Report.Entry entry = Checker.check(SHOP, shopTrace(), Set.of()).entry("shop.A2");
 
     assertThat(entry.verdict()).isEqualTo(Verdict.HELD);
     assertThat(entry.lines()).containsExactly("premise true in 2 of 2 worlds");
@@ -129,9 +129,9 @@ class CheckerTest {
 
   @Test
   void unmetPremiseIsNotExercisedAndNamesTheUnmetPart() {
-    Report audited = Checker.check(SHOP, shopTrace());
+    Report audited = Checker.check(SHOP, shopTrace(), Set.of());
     Report auditedUnpaid = Checker.check(SHOP, trace(List.of("Paid", "Shipped", "Audited"),
-        fact(1, "Audited", "o1")));
+        fact(1, "Audited", "o1")), Set.of());
 
     assertThat(audited.entry("shop.A4").verdict()).isEqualTo(Verdict.NOT_EXERCISED);
     assertThat(audited.entry("shop.A4").lines())
@@ -143,7 +143,7 @@ class CheckerTest {
 
   @Test
   void unboundSymbolIsNotBoundAndListed() {
-    Report.Entry entry = Checker.check(SHOP, shopTrace()).entry("shop.A3");
+    Report.Entry entry = Checker.check(SHOP, shopTrace(), Set.of()).entry("shop.A3");
 
     assertThat(entry.verdict()).isEqualTo(Verdict.NOT_BOUND);
     assertThat(entry.lines()).containsExactly("Refunded");
@@ -151,7 +151,7 @@ class CheckerTest {
 
   @Test
   void boundSymbolThatWasNeverTrueIsNamed() {
-    Report report = Checker.check(SHOP, shopTrace());
+    Report report = Checker.check(SHOP, shopTrace(), Set.of());
 
     assertThat(report.neverTrue()).containsExactly("Audited", "Known");
     assertThat(report.text()).contains("bound symbols never true in any world: Audited, Known\n");
@@ -186,9 +186,9 @@ class CheckerTest {
     List<String> bound = List.of("Paid", "Shipped", "Audited");
 
     Report auditedLast = Checker.check(SHOP, trace(bound,
-        fact(1, "Paid", "o1"), fact(2, "Shipped", "o1"), fact(3, "Audited", "o1")));
+        fact(1, "Paid", "o1"), fact(2, "Shipped", "o1"), fact(3, "Audited", "o1")), Set.of());
     Report auditedEarly = Checker.check(SHOP, trace(bound,
-        fact(1, "Paid", "o1"), fact(2, "Audited", "o1"), fact(3, "Shipped", "o1")));
+        fact(1, "Paid", "o1"), fact(2, "Audited", "o1"), fact(3, "Shipped", "o1")), Set.of());
 
     assertThat(auditedLast.entry("shop.A4").verdict()).isEqualTo(Verdict.HELD);
     assertThat(auditedEarly.entry("shop.A4").verdict()).isEqualTo(Verdict.VIOLATED);
@@ -198,7 +198,7 @@ class CheckerTest {
   @Test
   void functionWithNoValueMakesItsComparisonFalse() {
     Report report = Checker.check(SHOP, trace(List.of("Paid", "tillOf", "mainTill"),
-        fact(1, "mainTill", "till-1"), fact(2, "Paid", "o1")));
+        fact(1, "mainTill", "till-1"), fact(2, "Paid", "o1")), Set.of());
 
     assertThat(report.entry("shop.A2").verdict()).isEqualTo(Verdict.VIOLATED);
   }
@@ -208,10 +208,11 @@ class CheckerTest {
     Model known = Model.of(List.of(ORDER, KNOWN),
         List.of(axiom("t.A1").forAll(O).holds(KNOWN.of(O)).gloss("Every order is known.")));
 
-    Report noOrder = Checker.check(known, trace(List.of("Known")));
-    Report knownOrder = Checker.check(known, trace(List.of("Known"), fact(1, "Known", "o1")));
+    Report noOrder = Checker.check(known, trace(List.of("Known")), Set.of());
+    Report knownOrder = Checker.check(known, trace(List.of("Known"), fact(1, "Known", "o1")),
+        Set.of());
     Report unknownOrder = Checker.check(known, trace(List.of("Known"),
-        fact(1, "Known", "o1"), new TraceRecord.Element(1, "Order", "o9")));
+        fact(1, "Known", "o1"), new TraceRecord.Element(1, "Order", "o9")), Set.of());
 
     assertThat(noOrder.entry("t.A1").verdict()).isEqualTo(Verdict.NOT_EXERCISED);
     assertThat(noOrder.entry("t.A1").lines())
@@ -241,12 +242,13 @@ class CheckerTest {
     List<String> bound = List.of("InJar", "Skipped", "Instantiated");
 
     Report usefulJar = Checker.check(jars, trace(bound,
-        fact(1, "InJar", "c1", "j1"), fact(2, "Instantiated", "h1")));
+        fact(1, "InJar", "c1", "j1"), fact(2, "Instantiated", "h1")), Set.of());
     Report uselessJar = Checker.check(jars, trace(bound,
-        fact(1, "InJar", "c1", "j1"), fact(2, "Skipped", "c1"), fact(3, "Instantiated", "h1")));
+        fact(1, "InJar", "c1", "j1"), fact(2, "Skipped", "c1"), fact(3, "Instantiated", "h1")),
+        Set.of());
     Report emptyJar = Checker.check(jars, trace(bound,
         new TraceRecord.Element(1, "Jar", "j2"), fact(1, "InJar", "c1", "j1"),
-        fact(2, "Instantiated", "h1")));
+        fact(2, "Instantiated", "h1")), Set.of());
 
     assertThat(usefulJar.entry("t.A1").verdict()).isEqualTo(Verdict.NOT_EXERCISED);
     assertThat(uselessJar.entry("t.A1").verdict()).isEqualTo(Verdict.VIOLATED);
@@ -259,7 +261,7 @@ class CheckerTest {
     List<TraceRecord> open = shopTrace();
     open.remove(open.size() - 1);
 
-    Report report = Checker.check(SHOP, open);
+    Report report = Checker.check(SHOP, open, Set.of());
 
     assertThat(report.unreliable()).isTrue();
     assertThat(report.text()).contains("the trace was not closed")
@@ -270,7 +272,7 @@ class CheckerTest {
   void recorderFaultIsListedAndIsNoViolation() {
     Report report = Checker.check(SHOP, trace(List.of("Paid", "Shipped", "tillOf"),
         new TraceRecord.Fault("probe failed at return shop.Till pay: boom"),
-        fact(1, "tillOf", "o1", "till-1"), fact(2, "tillOf", "o1", "till-2")));
+        fact(1, "tillOf", "o1", "till-1"), fact(2, "tillOf", "o1", "till-2")), Set.of());
 
     assertThat(report.violated()).isFalse();
     assertThat(report.unreliable()).isTrue();
@@ -284,7 +286,7 @@ class CheckerTest {
   @Test
   void reportNeverClaimsProof() {
     String text = Checker.check(SHOP, trace(List.of("Paid", "Shipped"),
-        fact(1, "Paid", "o1"), fact(2, "Shipped", "o1"))).text();
+        fact(1, "Paid", "o1"), fact(2, "Shipped", "o1")), Set.of()).text();
 
     assertThat(text).contains("result: no violation found in this trace\n");
     assertThat(text.toLowerCase()).doesNotContain("proven").doesNotContain("proved")
@@ -293,23 +295,24 @@ class CheckerTest {
 
   @Test
   void traceThatDoesNotFitTheModelIsRejected() {
-    assertThatThrownBy(() -> Checker.check(SHOP, List.of()))
+    assertThatThrownBy(() -> Checker.check(SHOP, List.of(), Set.of()))
         .isInstanceOf(CheckInputException.class)
         .hasMessage("the trace does not start with the bound symbols");
-    assertThatThrownBy(() -> Checker.check(SHOP, trace(List.of("Lost"))))
+    assertThatThrownBy(() -> Checker.check(SHOP, trace(List.of("Lost")), Set.of()))
         .isInstanceOf(CheckInputException.class)
         .hasMessage("the binding reports Lost, which the model does not declare");
-    assertThatThrownBy(() -> Checker.check(SHOP, trace(List.of("Done"))))
+    assertThatThrownBy(() -> Checker.check(SHOP, trace(List.of("Done")), Set.of()))
         .isInstanceOf(CheckInputException.class)
         .hasMessage("the binding reports Done, which the model defines by a formula");
-    assertThatThrownBy(() -> Checker.check(SHOP, trace(List.of("Paid"), fact(1, "Paid"))))
+    assertThatThrownBy(() -> Checker.check(SHOP, trace(List.of("Paid"), fact(1, "Paid")), Set.of()))
         .isInstanceOf(CheckInputException.class)
         .hasMessage("a fact of Paid has 0 names, and the model declares 1");
-    assertThatThrownBy(() -> Checker.check(SHOP, trace(List.of("Paid"), fact(1, "Shipped", "o"))))
+    assertThatThrownBy(() -> Checker.check(SHOP, trace(List.of("Paid"), fact(1, "Shipped", "o")),
+        Set.of()))
         .isInstanceOf(CheckInputException.class)
         .hasMessage("the trace holds a fact of Shipped, which the binding did not declare");
     assertThatThrownBy(() -> Checker.check(SHOP, trace(List.of("Paid"),
-        new TraceRecord.Element(1, "Customer", "c1"))))
+        new TraceRecord.Element(1, "Customer", "c1")), Set.of()))
         .isInstanceOf(CheckInputException.class)
         .hasMessageContaining("an element of sort Customer");
     assertThatThrownBy(() -> Checker.check(SHOP, shopTrace(), Set.of("shop.A9")))
