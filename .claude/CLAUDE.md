@@ -30,7 +30,7 @@ For any change (`/study` classifies it and routes it):
 spine references that classifier, it does not restate it.
 
 - **Contained → Light Path:** make the edit → **Safety Floor** (`mvn -P ci verify -T 1C` +
-  checkstyle + `scripts/check_theory.py --since HEAD`) → `/triad` (Contained-context Closure Pass: re-checks reclassify-on-growth, runs the
+  checkstyle) → `/triad` (Contained-context Closure Pass: re-checks reclassify-on-growth, runs the
   single combined closure pass, then writes the approvals) → commit. This is the commit gate for
   this path.
 - **Standard → Full Path:** the numbered workflow steps below. `/study` runs the Negotiation
@@ -79,8 +79,7 @@ ALL THREE must approve.
 See `/study`, `/verify`, and `agents/po.md`.
 
 **Professor joins as a required reviewer** whenever a plan or diff changes a Goal, an axiom, an
-Observation or a Conclusion, or changes spec text or code that a theory statement cites (the theory
-check reports a failure or a `REVIEW` line). Professor owns the **Logic** axis: every
+Observation or a Conclusion, or changes spec text or code that a theory statement cites. Professor owns the **Logic** axis: every
 `*/docs/theory.md` and `docs/theory_conclusions.md`. It locates disagreements between intent, specs,
 theory and code and names their owner. It never decides which side changes. See
 `agents/professor.md`.

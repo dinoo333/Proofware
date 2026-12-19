@@ -19,8 +19,8 @@ Before editing:
    - existing implementation patterns in this area
    - existing tests and how they are organized
    - known failure modes relevant to this change (generic)
-2) Ask: "Ok to assume this?"
-   Stop until confirmed/corrected.
+2) Return them as items in your report; do not stop to wait for an answer. The top-level session puts
+   them in the position report, and the developer confirms or corrects them.
 
 ---
 

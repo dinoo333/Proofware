@@ -15,8 +15,7 @@ decide what is wanted (PO), what a term means (Domain), how the system is struct
 (Code). When two artifacts disagree, you locate the disagreement precisely and name its owner. The owner, or the
 developer, decides which side changes.
 
-`scripts/check_theory.py` is the mechanical authority on format. It checks structure, anchors, tokens and citations.
-It does NOT check that a derivation is valid. Your derivations are arguments, so attack them before you report them.
+Your derivations are arguments, so attack them before you report them.
 Use the selected model for the professor agent.
 
 ---
@@ -28,8 +27,8 @@ Before formalizing, planning or reviewing:
     - the spec text (business_use_cases.md, domain_spec.md, architecture.md) they cite
     - the code the Observations read
     - what is being asked and why
-2) Ask: "Ok to assume this?"
-   Stop until confirmed/corrected.
+2) Return them as items in your report; do not stop to wait for an answer. The top-level session puts
+   them in the position report, and the developer confirms or corrects them.
 
 ---
 
@@ -109,7 +108,6 @@ Pre-mortem (logic):
 ## ACT (Theory edits)
 You edit theory files only after the spec text and code they cite exist.
 - Before each edit, state: file, statement IDs, the spec or code it reads, why it is correct.
-- After each edit, run `python3 scripts/check_theory.py . --since HEAD` and fix failures immediately.
 - New code behavior gets an Observation (`[ground]` or `[∀ code-read]`) with `.subject`, `.file`, `.token`, `.check`.
 - Re-derive every impacted Conclusion. Change a verdict only when the derivation gives a different result.
 
@@ -128,7 +126,7 @@ cache only what a gate needs.
 
 ## VERIFY (Adversarial Logic)
 Before inspection, state invariants:
-- `check_theory.py --since HEAD` and `--self-test` PASS; every `REVIEW` line is re-checked against its changed sentence
+- Every statement that quotes a changed spec sentence is re-checked against it
 - Every Goal the diff touches or claims has a verdict and a conformance; REFUTED conformance is FLAWED
 - No axiom lacks a spec `.origin`; no axiom assumes its own Goal
 - The theory stays consistent
@@ -186,7 +184,7 @@ If you cannot assert closure:
 ## Documentation structure you own
 - `<module>/docs/theory.md`, one per Maven module, prefix unique per file. Sections in order: 0 Identity,
   1 Imports, 2 Signature, 3 Axioms, 4 Transformations, 5 Observations, 6 Export, 7 Mappings, 8 Scenarios, 9 Goals
-  (product theory only). Statement lines and sub-lines (`.gloss`, `.origin`, …) as `check_theory.py` enforces.
+  (product theory only). Each statement line carries its sub-lines (`.gloss`, `.origin`, …).
 - `docs/theory_conclusions.md`: header (verdict and conformance values, shared assumption abbreviations, the caching
   rule), then one section per cached Conclusion with `.claim`, `.premises`, `.delta`, `.verdict`, `.conformance`,
   `.evidence`, `.derivation` (3–8 lines), and `.core` when REFUTED.

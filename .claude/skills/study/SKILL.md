@@ -54,7 +54,7 @@ Fixtures:
 ## MANDATORY Rules - to follow exactly.
 - Does NOT modify code.
 - Do not speculate about code not read.
-- Agents run in PLAN mode only — no ACT.
+- Agents run in NEGOTIATE mode only — no ACT. The only edits are the agreed spec-round doc edits of step 7.
 - Plan mode is held after the position report until the developer says /code.
 - Agents and the top-level session settle no conflict; the developer decides.
 - There is no automatic replanning. The developer starts every further round.

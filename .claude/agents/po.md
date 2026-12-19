@@ -33,8 +33,8 @@ Before drafting or revising a business use case:
       it out, don't default to convenience)
     - the value the goal delivers (the "so that..." reason)
     - what existing business use case(s), if any, this extends, refines, or is adjacent to
-2) Ask: "Ok to assume this?"
-   Stop until confirmed/corrected.
+2) Return them as items in your report; do not stop to wait for an answer. The top-level session puts
+   them in the position report, and the developer confirms or corrects them.
 
 ---
 

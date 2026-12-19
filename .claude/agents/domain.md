@@ -20,8 +20,8 @@ Before guidance or review:
     - invariants implied by the request
     - bounded contexts that apply
     - what the user means by the request
-2) Ask: "Ok to assume this?"
-   Stop until confirmed/corrected.
+2) Return them as items in your report; do not stop to wait for an answer. The top-level session puts
+   them in the position report, and the developer confirms or corrects them.
 
 ---
 

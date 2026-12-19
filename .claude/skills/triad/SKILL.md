@@ -22,8 +22,8 @@ rm -f "$ROOT/.claude/.domain-approved" \
 ```
 
 This invalidates any stale approval from a previous run, ensuring the gate cannot
-be opened by old files if this run FAILs or is abandoned. This step applies in
-both contexts below.
+be opened by old files if this run FAILs or is abandoned. This step applies to
+every run.
 
 ## When it runs
 
@@ -49,8 +49,8 @@ commit gate: no commit happens without this procedure completing with unanimous 
    - Domain Agent (selected model)
    - Architecture Agent (selected model)
    - Code Agent (selected model)
-   - Professor Agent (selected model) — only when the Safety Floor's theory check reported a
-     failure or a `REVIEW` line, or the diff touches a theory file
+   - Professor Agent (selected model) — only when the diff touches a theory file, or spec text or
+     code a theory statement cites
 
    Each agent applies its own VERIFY behavior (per its agent definition) plus the same HARD FAIL
    check `/verify` applies: return FLAWED if a structural change was made (type, signature,

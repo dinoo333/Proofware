@@ -20,8 +20,8 @@ Before guidance or review:
     - existing patterns used in this area
     - what is being asked and why
     - scope/blast radius
-2) Ask: "Ok to assume this?"
-   Stop until confirmed/corrected.
+2) Return them as items in your report; do not stop to wait for an answer. The top-level session puts
+   them in the position report, and the developer confirms or corrects them.
 
 ---
 

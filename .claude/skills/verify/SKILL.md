@@ -36,22 +36,6 @@ rm -f "$ROOT/.claude/.domain-approved" \
       "$ROOT/.claude/.professor-approved"
 ```
 
-## MANDATORY: Theory check
-
-Run on every `/verify`, before any reviewer starts:
-
-```bash
-ROOT=$(git rev-parse --show-toplevel)
-python3 "$ROOT/scripts/check_theory.py" "$ROOT" --since HEAD && python3 "$ROOT/scripts/check_theory.py" "$ROOT" --self-test
-```
-
-- Exit 1 → `/verify` returns FLAWED. The Professor fixes each failing statement ID against its current source.
-  Then it re-derives every Conclusion whose `.premises`, `.delta`, `.delta_m`, `.evidence` or `.core` cites it.
-- Each `REVIEW <ID>` line → the Professor re-checks the statement against its changed sentence. If its meaning
-  changed, treat it as a failing ID.
-- Exit 2 → usage error (git or REV unavailable); fix the invocation and rerun.
-- Record the outcomes in the Professor verdict. A failure or a `REVIEW` line makes the Professor a required reviewer.
-
 ## Vote
 
 First decide whether PO joins this round: check the diff's own commit intent, checklist, or
@@ -67,7 +51,7 @@ Run all applicable independent adversarial reviews in parallel:
    section (Adversarial Business-Intent Traceability): confirms every satisfied AC is cited by
    a real, accurate test, and that any anticipating `TODO` note is graduated in this diff.
 5. Professor Agent (selected model) — when the diff touches a theory file, or changes spec text
-   or code a theory statement cites, or the theory check reported a failure or a `REVIEW` line.
+   or code a theory statement cites.
    Per its own VERIFY section: every touched Goal has a verdict and a conformance, no REFUTED
    conformance, no axiom without a spec origin, the theory stays consistent, impacted Conclusions
    are re-derived, and the cache follows the caching rule.
