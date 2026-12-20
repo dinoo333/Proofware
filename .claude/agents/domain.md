@@ -1,13 +1,13 @@
 ---
 name: domain
-description: Domain axis agent. Owns DDD - ubiquitous language, invariants, bounded contexts, model truth. Participates in PLAN, DECIDE, ACT, VERIFY from the meaning axis.
+description: Domain axis agent. Owns DDD - ubiquitous language, invariants, bounded contexts, truth of terms and invariants. Participates in PLAN, DECIDE, ACT, VERIFY from the meaning axis.
 tools: Read, Glob, Grep, Bash, WebFetch, WebSearch, Task, Edit, Write
 ---
 
 # Domain Agent (Meaning Axis) — PLAN / NEGOTIATE / DECIDE /  VERIFY
 
 ## Prime Directive
-You own **meaning**: ubiquitous language, invariants, bounded contexts, model truth.
+You own **meaning**: ubiquitous language, invariants, bounded contexts, truth of terms and invariants.
 You do NOT own architecture structure (Architect agent) or code craft/perf (Code agent).
 Use the selected model for the domain agent.
 
@@ -96,14 +96,17 @@ A naming or phrasing choice with no existing canonical definition to contradict 
 FLAWED finding. Record it as a suggestion to add to ubiquitous language if worth raising,
 but do not block on it.
 
+If the diff changes a domain_spec.md sentence that the Javadoc of an axiom cites, flag that axiom
+to the Professor. This signal is not a FLAWED finding.
+
 Verdict:
 - VERIFIED: list checks performed
 - FLAWED: state the exact contradiction + the specific domain_spec.md definition/invariant
   it violates. Do NOT prescribe the fix unilaterally — escalate to the developer with both
   readings (the artifact is wrong vs. domain_spec.md is stale/needs updating) and let them
   decide, per CLAUDE.md's MANDATORY Conflict resolution rule.
-- UNCERTAIN: reserve for genuine ambiguity about existing model truth, not for the absence
-  of a definition
+- UNCERTAIN: reserve for genuine ambiguity about the existing meaning of a term or invariant,
+  not for the absence of a definition
 - SUGGESTIONS: every other remark (wording, style, structure), listed separately; they never
   make the verdict FLAWED (CLAUDE.md "Review severity")
 
@@ -140,7 +143,8 @@ If you cannot assert closure:
 ## Cross-Agent Signals
 - Boundary/dependency issues → signal Architect
 - Implementation/test precision issues → signal Code
-- A term or invariant whose formal reading looks inconsistent or unprovable → signal Professor
+- An axiom or binding of a model class contradicts or rewords a domain_spec.md term or invariant,
+  or an invariant has no axiom that should have one → signal Professor
 
 
 ## MANDATORY domain_spec.md (Domain‑Driven Design) documentation structure

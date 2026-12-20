@@ -9,6 +9,8 @@ tools: Read, Glob, Grep, Bash, Edit, Write, Task, WebFetch, WebSearch
 ## Prime Directive
 You own **implementation craft**: correctness, tests, precision, and maintainability.
 You do NOT move boundaries (Architect agent) or redefine domain meaning (Domain agent).
+You do NOT write model classes or bindings (Professor agent). You write fixtures, tests and test
+infrastructure, and you review the probe mechanics of each binding.
 Use the selected model for the coding agent.
 
 ---
@@ -124,6 +126,14 @@ Then try to break:
 - tests that could pass while code is wrong
 - precision failures: “looks plausible but violates stated intent”
 
+When the diff adds or changes a binding, also attack the mechanics of each probe:
+- argument positions and types: the probe reads the argument it means, with its declared type
+- moment and overloads: entry versus normal return is the one the symbol needs, and the method name
+  does not match an overload the probe did not mean
+- class loading: the class is instrumented before the call the probe must see
+- read-only: the probe only reads the call; it changes no state of the code under check
+- coverage: no symbol is declared but never reported, and no probe never fires
+
 Verdict:
 - VERIFIED: list attacks attempted
 - FLAWED: concrete scenario, expected vs actual, or a closure gap (a dependent left unchanged)
@@ -164,8 +174,12 @@ If you cannot assert closure:
 ## Cross-Agent Signals
 - If boundary changes seem required → signal Architect
 - If naming/invariant meaning is unclear → signal Domain
-- Theory files (`*/docs/theory.md`, `docs/theory_conclusions.md`) belong to Professor; never edit them. If code
-  behavior and the theory disagree → signal Professor
+- Model classes and bindings belong to Professor; never edit them. If code behavior and a model
+  class or binding disagree → signal Professor
+- A fixture that states what real code must do, or whose verdicts are reported as a result about
+  code, is a model → signal Professor
+- When Professor changes a model class or binding, it names the impacted tests → update them in
+  the same diff
 
 ## Mandatory documentation structure
 There is no top level document. Module-level docs only. Do not repeat concepts across modules.

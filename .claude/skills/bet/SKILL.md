@@ -16,7 +16,7 @@ Use /bet when there is a **real fork** in approach.
    - Domain: meaning & invariants
    - Architecture: structure & boundaries
    - Code: implementability & risk
-   - Professor: consistency & provability of the touched Goals (when the decision touches the theory)
+   - Professor: consistency, falsifiability and faithfulness of the touched axioms and bindings
 4. Run a pre-mortem for each alternative.
 5. Apply 10-10-10 (10 minutes / 10 months / 10 years).
 6. Place the bet:

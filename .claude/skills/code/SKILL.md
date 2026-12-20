@@ -7,8 +7,8 @@ description: Code skill
 
 Run independent agents with the following scopes:
 
-1. Code Agent - codes the planned change and updates the implementation notes. This is the only agent that modifies code.
-2. Professor Agent - when the plan changes a Goal, an axiom, an Observation or a Conclusion, or spec text or code a theory statement cites: after the spec and code edits exist, updates the theory files (axioms whose spec origins changed, Observations of new code, re-derivation of impacted Conclusions). This is the only agent that modifies theory files.
+1. Code Agent - codes the planned change, including fixtures and tests, and updates the implementation notes. It edits no model class and no binding.
+2. Professor Agent - when the plan changes a model class or a binding: writes that change after the spec sentences it cites and the code it probes exist. This is the only agent that edits model classes and bindings. Code then reviews the probe mechanics.
 
 If any FAIL → work is NOT done.
 

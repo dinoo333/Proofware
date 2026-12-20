@@ -60,15 +60,16 @@ Skipping steps is not allowed, unless specifically requested by the developer.
 
 ## TRIAD AXES
 
-All changes are evaluated independently on three axes:
+All changes are evaluated independently on four axes:
 
 - **Domain** — meaning, invariants, ubiquitous language, documentation
 - **Architecture** — layering, dependency direction, SOLID, documentation
 - **Code** — correctness, robustness, simplicity, documentation
+- **Logic (Professor)** — model classes and bindings: faithfulness, falsifiability, consistency
 
-ALL THREE must approve.
+ALL FOUR must approve.
 
-**PO joins as a required 4th axis** whenever a goal adds, changes or implements a
+**PO joins as a required axis** whenever a goal adds, changes or implements a
 `business_use_cases.md` entry:
 - In the Negotiation, PO states the business use case, its Value and its Acceptance Criteria as
   items, alongside the other axes.
@@ -78,11 +79,11 @@ ALL THREE must approve.
 
 See `/study`, `/verify`, and `agents/po.md`.
 
-**Professor joins as a required reviewer** whenever a plan or diff changes a Goal, an axiom, an
-Observation or a Conclusion, or changes spec text or code that a theory statement cites. Professor owns the **Logic** axis: every
-`*/docs/theory.md` and `docs/theory_conclusions.md`. It locates disagreements between intent, specs,
-theory and code and names their owner. It never decides which side changes. See
-`agents/professor.md`.
+**The Professor owns every model class and every binding** and is their only writer. It reads all
+specs and code. Code writes fixtures and tests, and reviews the probe mechanics of each binding.
+Domain states an invariant in `domain_spec.md`; the Professor formalizes it, and the Javadoc of each
+axiom cites its source sentence. The Professor locates disagreements between specs, models, bindings
+and code and names their owner. It never decides which side changes. See `agents/professor.md`.
 
 ### Review severity
 Every vote reports two kinds of finding:
@@ -91,8 +92,8 @@ Every vote reports two kinds of finding:
 - **Suggestion:** everything else. Suggestions are listed for the developer and never block.
 
 The vote judges substance. Wording is an item only when an axis states it as one in the
-Negotiation, with a tier: for example, when it (1) changes the formal reading of a sentence a theory
-statement quotes, or (2) contradicts or redefines a term of a `domain_spec.md` Ubiquitous Language
+Negotiation, with a tier: for example, when it (1) changes the formal reading of a sentence an axiom's
+Javadoc cites, or (2) contradicts or redefines a term of a `domain_spec.md` Ubiquitous Language
 table. Every other wording, style, repetition or structure remark is a suggestion. WRITING PROSE
 below guides authors; it is not a review criterion.
 
@@ -123,7 +124,7 @@ survives in the specs and code it shaped, and sometimes in the implementation no
 ### Tiers
 Each axis gives each of its items a tier, from its own point of view, with evidence:
 - **Fixed:** set by an authority outside the goal (a law, a contract, a published format).
-- **Firm:** set by a canonical document of this repo, a theory statement, or a developer decision
+- **Firm:** set by a canonical document of this repo, an axiom of a model class, or a developer decision
   quoted with its date.
 - **Flex:** everything else.
 
@@ -189,7 +190,7 @@ In the spec round, Domain, Architecture and Code may each add notes only to thei
 (`domain_spec.md`, `architecture.md`, a module's implementation notes). In prose a note is a quoted
 sentence prefixed `TODO`; in a table only the key cell is prefixed `TODO:`. A note is scoped to what
 the business use case requires. It graduates (quotes and prefix removed) in the diff that implements
-it. PO alone edits `business_use_cases.md`; the Professor alone edits `docs/theory.md`.
+it. PO alone edits `business_use_cases.md`; the Professor alone edits model classes and bindings.
 
 ### Opt-out
 A developer prompt that starts with a marker skips the Negotiation and the delegation handshake:

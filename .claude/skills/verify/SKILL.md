@@ -40,7 +40,7 @@ rm -f "$ROOT/.claude/.domain-approved" \
 
 First decide whether PO joins this round: check the diff's own commit intent, checklist, or
 citations for whether it implements or claims to satisfy one or more `business_use_cases.md`
-entries. If yes, PO is a required 4th reviewer, not optional.
+entries. If yes, PO is a required reviewer, not optional.
 
 Run all applicable independent adversarial reviews in parallel:
 
@@ -50,18 +50,17 @@ Run all applicable independent adversarial reviews in parallel:
 4. PO Agent — only when the diff touches an existing business use case, per its own VERIFY
    section (Adversarial Business-Intent Traceability): confirms every satisfied AC is cited by
    a real, accurate test, and that any anticipating `TODO` note is graduated in this diff.
-5. Professor Agent (selected model) — when the diff touches a theory file, or changes spec text
-   or code a theory statement cites.
-   Per its own VERIFY section: every touched Goal has a verdict and a conformance, no REFUTED
-   conformance, no axiom without a spec origin, the theory stays consistent, impacted Conclusions
-   are re-derived, and the cache follows the caching rule.
+5. Professor Agent (selected model) — on every vote, per its own VERIFY section.
 
-Each agent gets the snapshot path, its hash and the agreed positions table verbatim, and tries to
-break the change:
-- Assume invariants are violated
-- Look for edge cases
-- Look for silent failure paths
-- Look for a departure from an agreed Firm or Fixed item
+Each agent gets the snapshot path, its hash and the agreed positions table verbatim, and checks
+the change against its invariants and the agreed table:
+- an invariant that fails for a realistic case
+- an edge case the change handles wrong
+- a silent failure path
+- a departure from an agreed Firm or Fixed item
+
+A blocking finding names the realistic case, the rule it breaks and what goes wrong. When there is
+none, vote READY. A READY with no findings is a complete answer.
 
 Each agent votes READY (VERIFIED) | ABORT (FLAWED) | QUESTION (UNCERTAIN), plus non-blocking
 suggestions. Suggestions are reported to the developer and never block (CLAUDE.md "Review
@@ -91,7 +90,7 @@ note is a closure failure, same category as the structural-change check above.
 
 ## MANDATORY: Write Approval Files on Unanimous READY
 
-After ALL agents in this round (three, plus PO and Professor when they participated) vote READY
+After ALL agents in this round (four, plus PO when it participated) vote READY
 on the same hash, re-hash the working tree's diff. If it differs from the voted hash, the votes
 are cancelled. Otherwise you MUST write approval files:
 
@@ -100,10 +99,9 @@ ROOT=$(git rev-parse --show-toplevel)
 echo "approved" > "$ROOT/.claude/.domain-approved"
 echo "approved" > "$ROOT/.claude/.architecture-approved"
 echo "approved" > "$ROOT/.claude/.code-approved"
+echo "approved" > "$ROOT/.claude/.professor-approved"
 # Only when PO participated this round:
 echo "approved" > "$ROOT/.claude/.po-approved"
-# Only when Professor participated this round:
-echo "approved" > "$ROOT/.claude/.professor-approved"
 ```
 
 If any agent votes ABORT or QUESTION, do NOT write approval files. Report each finding in a position

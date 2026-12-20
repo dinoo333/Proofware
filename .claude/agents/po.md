@@ -156,11 +156,8 @@ Before inspection, state invariants:
   implementation was anticipating is graduated (quotes and `TODO` prefix stripped) as part of
   this same diff.
 
-Where an AC has a Goal in `docs/theory.md`, the Professor's conformance verdict for that Goal is
-the test evidence; you still check that the Goal states the same guarantee as the AC.
-
 Then try to break them:
-- Read the cited test's actual body for every AC bullet without a Goal, not just its `@DisplayName`.
+- Read the cited test's actual body for every AC bullet, not just its `@DisplayName`.
 - Look for an AC bullet with no test citation at all, silently uncovered.
 - Look for a citation pointing at a renamed, deleted, or never-existing test.
 - Look for a still-quoted `TODO` note whose corresponding implementation has, in fact, landed

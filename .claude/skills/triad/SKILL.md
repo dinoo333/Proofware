@@ -38,7 +38,7 @@ settled by the Negotiation (CLAUDE.md) and the commit gate is `/verify`.
 Runs after the edit is made on the Light Path, against the actual diff. This is the Light Path's
 commit gate: no commit happens without this procedure completing with unanimous VERIFIED.
 
-1. **Reclassify-on-growth.** Re-run the `/study` Change Class predicates (P1–P7, see
+1. **Reclassify-on-growth.** Re-run the `/study` Change Class predicates (P1–P8, see
    `study/SKILL.md`) against the real diff, not the pre-edit estimate — a change can grow past
    Contained while being written. If any predicate now fails, STOP: do not write approvals, do
    not commit. Report to the developer that the change has grown past the Light Path and must be
@@ -49,8 +49,7 @@ commit gate: no commit happens without this procedure completing with unanimous 
    - Domain Agent (selected model)
    - Architecture Agent (selected model)
    - Code Agent (selected model)
-   - Professor Agent (selected model) — only when the diff touches a theory file, or spec text or
-     code a theory statement cites
+   - Professor Agent (selected model)
 
    Each agent applies its own VERIFY behavior (per its agent definition) plus the same HARD FAIL
    check `/verify` applies: return FLAWED if a structural change was made (type, signature,
@@ -62,15 +61,14 @@ commit gate: no commit happens without this procedure completing with unanimous 
 
    Each agent returns VERIFIED | FLAWED | UNCERTAIN, plus non-blocking suggestions that never
    block the pass (CLAUDE.md "Review severity").
-3. **Write approval files on unanimous VERIFIED.** If ALL agents in this pass (three, or four
-   when Professor participated) return VERIFIED:
+3. **Write approval files on unanimous VERIFIED.** If ALL four agents in this pass return
+   VERIFIED:
 
    ```bash
    ROOT=$(git rev-parse --show-toplevel)
    echo "approved" > "$ROOT/.claude/.domain-approved"
    echo "approved" > "$ROOT/.claude/.architecture-approved"
    echo "approved" > "$ROOT/.claude/.code-approved"
-   # Only when Professor participated this pass:
    echo "approved" > "$ROOT/.claude/.professor-approved"
    ```
 

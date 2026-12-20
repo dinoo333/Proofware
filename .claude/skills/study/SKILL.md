@@ -14,7 +14,7 @@ Study is comprehension and negotiation, not review. It produces the position rep
 ### Triage — Change Class (single source of truth)
 
 **Change Class = Contained | Standard.** A change is **Contained** ONLY IF it passes EVERY predicate
-P1–P7. Any failure OR any uncertainty → **Standard** (fail-closed). Uncertainty about closure
+P1–P8. Any failure OR any uncertainty → **Standard** (fail-closed). Uncertainty about closure
 (which files are required, or whether dependencies ripple) is itself a failure → Standard.
 
 Predicates:
@@ -32,6 +32,7 @@ Predicates:
   Dagger *Module.java wiring, or docker/app.yml.
 - **P7 No exported-surface change:** no change to any exported type in a *-client-dw5 or *-bundle-*
   artifact.
+- **P8 No model class or binding:** no change to a model class or a binding.
 
 Fixtures:
 - A) 1-line log-string fix → **Contained**.
@@ -42,7 +43,7 @@ Fixtures:
 ### Stage 1 — Negotiation
 1. Once the goal is stated, enter PLAN mode and stay until the developer says /code.
 2. **Execute a single, consolidated file assembly:** use Read/Grep to gather the relevant docs and code into one shared payload.
-3. Delegate the problem to every applicable axis in parallel (CLAUDE.md "Negotiation", Process step 2): Domain, Architecture and Code; PO when the goal adds, changes or implements a `business_use_cases.md` entry; the Professor when the change touches a Goal, an axiom, an Observation or a Conclusion, or spec text or code a theory statement cites. Each gets the goal, the positions table so far and the payload verbatim, and runs its NEGOTIATE mode. No agent modifies code.
+3. Delegate the problem to every applicable axis in parallel (CLAUDE.md "Negotiation", Process step 2): Domain, Architecture, Code and the Professor; PO when the goal adds, changes or implements a `business_use_cases.md` entry. Each gets the goal, the positions table so far and the payload verbatim, and runs its NEGOTIATE mode. No agent modifies code.
 4. Pass each axis the items of the other axes it has not seen, and collect its responses (Process step 3). This is one exchange; there is no second one.
 5. Write the position report to the checklist (create it as a draft if none exists) and summarize it inline (Process step 4).
 
