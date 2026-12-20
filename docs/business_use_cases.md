@@ -1,0 +1,253 @@
+# Proofware — Business Use Cases
+
+Structure per business use case: **Role → Business Use Case (+ Value, linked to
+`architecture.md`) → Acceptance Criteria → Sequence Diagram → Code → Existing test coverage.**
+
+A system use case is described once, in [`architecture.md`](architecture.md). This file points at it and
+never restates it. Terms are defined in [`domain_spec.md`](domain_spec.md).
+
+An acceptance test exercises a business use case: it shows that an acceptance criterion holds.
+A unit test covers the behaviour of a class and is not an acceptance test.
+
+---
+
+## As a Developer
+
+### Bind the symbols of a model to events of the code
+
+**Value:** so that a model judges the code as it is: no statement is added to the code under check,
+and no formula is copied out of the model.
+
+**System use cases:** [Record a Verification Run](architecture.md#use-case-record-a-verification-run).
+
+**Acceptance criteria:**
+- Given a binding names a method of a class, when that method is entered or returns normally in a
+  verification run, then the binding's probe is given the receiver, the arguments and the result of
+  the call.
+- Given a probe reports a fact, when the run is recorded, then the trace holds the fact with its world,
+  its order in that world and the code location of the call.
+- Given a class the binding names, when it runs in a verification run, then each call returns or throws
+  what it would in a normal run.
+- Given a probe fails, or reports a symbol the binding did not declare, when the run goes on, then the
+  code under check is not disturbed and the failure is recorded as a recorder fault.
+- Given the binding cannot be loaded, when a verification run is started, then the run does not start.
+
+**Sequence diagram:** Not yet drawn.
+
+**Code:** `io.proofware.Binding`, `io.proofware.Probes`, `io.proofware.Probe`, `io.proofware.Call` and
+`io.proofware.Facts` (what the developer writes against); `io.proofware.agent.Agent` (loads the binding,
+starts the recorder, instruments the bound classes); `io.proofware.agent.Instrumenter` (adds the entry
+and return calls); `io.proofware.agent.Recorder` (runs the probes and writes the trace).
+
+**Existing test coverage:** acceptance tests first; unit tests are labelled.
+- Receiver, arguments and result: `VerificationRunAcceptanceTest#probeIsGivenTheReceiverOfTheCall`,
+  `VerificationRunAcceptanceTest#probesAreGivenTheArgumentsAndTheResult`. Unit tests:
+  `InstrumenterTest#probeSeesReceiverArgumentsAndResult`,
+  `InstrumenterTest#primitiveArgumentsAndResultsAreBoxed`,
+  `InstrumenterTest#constructorHasNoReceiverAtEntryAndOneAtReturn`,
+  `InstrumenterTest#staticMethodHasNoReceiver`.
+- World, order and code location:
+  `VerificationRunAcceptanceTest#traceHoldsEachFactWithItsWorldItsOrderAndItsCodeLocation`,
+  `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`. Unit test:
+  `RecorderTest#factCarriesItsWorldItsOrderAndItsCodeLocation`.
+- Returns and throws as in a normal run: the acceptance evidence is the runs of `BoxOfficeTest` in the
+  recordings run-defect, run-clean and run-faulty of `io.proofware.acceptance`. Each recording runs its
+  methods with the agent attached, and the build fails if one fails. `BoxOfficeTest#bookingTakenSeatIsRefused`
+  and `BoxOfficeTest#bookingBlockedSeatIsRefused` cover throws. Unit test:
+  `InstrumenterTest#instrumentedMethodsReturnAndThrowAsBefore`.
+- Probe failure and undeclared symbol:
+  `CleanAndFaultyRunAcceptanceTest#failingProbeAndUndeclaredSymbolAreRecorderFaultsAndTheCodeRunsOn`.
+  Unit tests: `InstrumenterTest#failingProbeDoesNotDisturbTheCode`,
+  `RecorderTest#undeclaredSymbolIsRecordedAsFault`.
+- Binding that cannot be loaded: `AgentProcessAcceptanceTest#bindingThatCannotBeLoadedStopsTheRunBeforeItStarts`,
+  `AgentProcessAcceptanceTest#classThatIsNoBindingStopsTheRunBeforeItStarts`; the control is
+  `AgentProcessAcceptanceTest#runStartsWithBindingThatCanBeLoaded`. Unit tests:
+  `AgentTest#unknownBindingClassStopsTheRun`, `AgentTest#classThatIsNoBindingStopsTheRun`.
+
+### Check a verification run against the model
+
+**Value:** so that the tests a project already has become checks of its model, and a disagreement
+between the model and the code fails the build. A build, CI or a Verifier's tool reads the result of a
+check from the checker's output.
+
+**System use cases:** [Check a Trace](architecture.md#use-case-check-a-trace).
+
+**Acceptance criteria:**
+- Given a model class and the trace of a verification run, when the checker runs, then every axiom of
+  the model gets exactly one verdict: VIOLATED, HELD, NOT EXERCISED or NOT BOUND. When
+  the check names axiom identifiers, each named axiom gets exactly one verdict and no other axiom gets
+  one.
+- Given an axiom is violated, when the report is written, then it names the test that opened the world,
+  the values of one violating assignment and the code location of each fact involved.
+- Given an axiom is violated, when the checker ends, then it signals failure to the build.
+- Given the input of the check cannot be used, such as a model class that cannot be loaded or does not
+  provide a model, a trace that cannot be read, a trace that reports a symbol the model does not declare,
+  or an axiom identifier the model does not hold, when the checker runs, then it reports the cause and gives no verdict.
+- Given a model the checker cannot evaluate, such as one with a variable that no quantifier binds or two
+  axioms with one identifier, when the checker builds the model, then it is rejected as input that cannot be used and no verdict is given.
+- Given a model class and the trace of a verification run, when the checker ends, then it writes the
+  report in two forms: as text and as a machine report. The machine report holds everything the text
+  holds, gives each axiom that gets a verdict the same verdict and states the outcome the checker
+  signals to the build.
+- Given the input of the check cannot be used, when the checker ends, then the machine report is still
+  written, states the cause and the outcome the checker signals to the build, and gives no verdict.
+- Given the machine report cannot be written, when the checker ends, then it reports the cause and
+  signals failure to the build, even if the check found no violation. When the check found a violation,
+  the checker signals the violation. When the input of the check cannot be used, the checker signals
+  that. Otherwise it signals that the machine report could not be written, and the build can tell that
+  signal from every other signal of the checker.
+- Given a machine report left by an earlier run, or a machine report only partly written, when the
+  checker ends, then no reader can take it for the result of this run.
+- Given the checker wrote a machine report, when it ends, then a reader finds that machine report from
+  the checker's output, even when other checks write machine reports at the same time.
+
+**Sequence diagram:** Not yet drawn.
+
+**Code:** `io.proofware.model.Model` and `io.proofware.model.Dsl` (the model and its rejections);
+`io.proofware.trace.TraceReader` (reads the trace); `io.proofware.check.Checker` (gives each axiom its
+verdict); `io.proofware.check.Report` (the text of the result); `io.proofware.check.Main` (loads the model
+class by name; command line and exit status); `io.proofware.check.MachineReport` (the machine report).
+
+**Existing test coverage:** acceptance tests first; unit tests are labelled.
+- One verdict per axiom: `VerificationRunAcceptanceTest#everyAxiomGetsExactlyOneVerdict`. Unit test:
+  `CheckerTest#everyAxiomGetsExactlyOneVerdict`.
+- Named axioms only: `VerificationRunAcceptanceTest#onlyNamedAxiomsGetVerdicts`. Unit test:
+  `CheckerTest#namedAxiomsGetOneVerdictEachAndNoOtherAxiomGetsOne`.
+- Test, values and code locations of a violation:
+  `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`. Unit test:
+  `CheckerTest#violationNamesTestValuesAndCodeLocations`.
+- Failure signalled to the build: `CheckerProcessAcceptanceTest#exitStatusSignalsTheOutcomeToTheBuild`,
+  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`. Unit test:
+  `MainTest#violationGivesExitStatusOne`.
+- Input that cannot be used: `UnusableInputAcceptanceTest#modelClassThatCannotBeLoaded`, `UnusableInputAcceptanceTest#classThatProvidesNoModel`, `UnusableInputAcceptanceTest#traceThatCannotBeRead`, `UnusableInputAcceptanceTest#malformedTrace`, `UnusableInputAcceptanceTest#traceReportingSymbolTheModelDoesNotDeclare`, `UnusableInputAcceptanceTest#axiomIdentifierTheModelDoesNotHold`. Unit tests: `MainTest#modelClassThatCannotBeLoadedGivesExitStatusTwo`,
+  `MainTest#classThatProvidesNoModelGivesExitStatusTwo`, `MainTest#modelUsingUndeclaredSymbolGivesExitStatusTwo`,
+  `MainTest#malformedTraceGivesExitStatusTwo`, `CheckerTest#traceThatDoesNotFitTheModelIsRejected`,
+  `MainTest#namedAxiomsOnlyAreChecked`, `MainTest#missingArgumentsGiveExitStatusTwo`.
+- Model rejected when built: `UnusableInputAcceptanceTest#modelWithVariableThatNoQuantifierBindsIsRejected`,
+  `UnusableInputAcceptanceTest#modelWithTwoAxiomsOfOneIdentifierIsRejected`. Unit tests:
+  `ModelTest#variableThatNoQuantifierBindsIsRejected`, `ModelTest#oneLetterWithTwoSortsInOneAxiomIsRejected`,
+  `ModelTest#twoDeclarationsOrAxiomsWithOneIdentifierAreRejected`,
+  `ModelTest#twoSymbolsOrSortsWithOneNameAreRejected`, `ModelTest#nullPartIsRejected`,
+  `ModelTest#symbolAppliedToWrongArgumentsIsRejected`, `ModelTest#symbolTheModelDoesNotDeclareIsRejected`,
+  `MainTest#rejectedModelGivesExitStatusTwo`.
+- Machine report with everything the text holds, the same verdicts and the outcome:
+  `VerificationRunAcceptanceTest#machineReportHoldsTheTextAndTheSameVerdicts`,
+  `CleanAndFaultyRunAcceptanceTest#machineReportHoldsTheTextOfCleanAndFaultyRuns`,
+  `CheckerProcessAcceptanceTest#machineReportStatesTheExitStatusOfItsProcess`. Unit tests:
+  `MainTest#machineReportOfCleanRunHoldsTheReportAndExitStatusZero`,
+  `MainTest#machineReportOfViolationHoldsTheReportAndExitStatusOne`,
+  `MainTest#machineReportOfRecorderFaultHoldsTheReportAndExitStatusThree`,
+  `MainTest#machineReportOfAnUnclosedTraceHoldsTheReportAndExitStatusOne`,
+  `MainTest#machineReportOfNamedAxiomsHoldsOnlyTheirVerdicts`,
+  `MainTest#machineReportKeepsRecorderFaultsApartFromViolations`.
+- Machine report of input that cannot be used: `UnusableInputAcceptanceTest#modelClassThatCannotBeLoaded`, `UnusableInputAcceptanceTest#classThatProvidesNoModel`, `UnusableInputAcceptanceTest#traceThatCannotBeRead`, `UnusableInputAcceptanceTest#malformedTrace`, `UnusableInputAcceptanceTest#traceReportingSymbolTheModelDoesNotDeclare`, `UnusableInputAcceptanceTest#axiomIdentifierTheModelDoesNotHold`. Unit test:
+  `MainTest#machineReportOfUnusableInputStatesTheCauseAndNoVerdict`.
+- Machine report that cannot be written: `CheckerProcessAcceptanceTest#machineReportThatCannotBeWrittenFailsTheBuild`.
+  Partial: the test is skipped, with its reason shown, when the user can still write to a read-only
+  directory, as root can. Unit tests: `MainTest#unwritableMachineReportOfUnusableInputGivesExitStatusTwo`,
+  `MainTest#unwritableMachineReportOfViolationGivesExitStatusOne`,
+  `MainTest#unwritableMachineReportOfRecorderFaultGivesExitStatusFour`,
+  `MainTest#unwritableMachineReportOfCleanRunGivesExitStatusFour`,
+  `MainTest#workingDirectoryHoldingLineBreakGivesExitStatusFour`.
+- Machine report of an earlier run: `CheckerProcessAcceptanceTest#earlierMachineReportIsNeverTakenForThisRun`,
+  `CheckerProcessAcceptanceTest#machineReportThatCannotBeWrittenFailsTheBuild`. Unit test:
+  `MainTest#unwritableMachineReportOfCleanRunGivesExitStatusFour`.
+- Machine report only partly written: no acceptance test. Unreachable from outside: it needs the
+  checker to stop between writing the report and giving it its name. Unit test:
+  `MainTest#partlyWrittenReportNeverHasReportName`.
+- Finding this run's machine report from the checker's output:
+  `CheckerProcessAcceptanceTest#concurrentChecksEachFindTheirOwnMachineReport`,
+  `VerificationRunAcceptanceTest#checkerSignalsTheViolationToTheBuild`. Partial: two reports in one
+  millisecond of one JVM and one directory are unreachable from outside, because a test cannot fix
+  the clock. Unit tests: `MainTest#nameIsUtcTimeWithMillisAndPid`, `MainTest#twoPidsInOneMillisecondGiveTwoFiles`,
+  `MainTest#twoReportsInOneMillisecondAndOneDirectoryGetTwoNames`.
+
+### Ship production code that carries no part of the product
+
+**Value:** so that the product serves verification only, as a test library such as Mockito does: it is
+never part of production, and adopting it adds no cost, no dependency and no risk to the running service.
+
+**System use cases:** [Record a Verification Run](architecture.md#use-case-record-a-verification-run).
+
+**Acceptance criteria:**
+- Given a project that uses the product, when its code under check is read, then it holds no statement
+  that exists for the product.
+- Given a production run of the code under check, when it ends, then it has loaded no class of Proofware.
+
+**Sequence diagram:** Not yet drawn.
+
+**Code:** `io.proofware.Probes` names a class and a method by their names, so the code under check
+refers to nothing of the product. `io.proofware.acceptance/pom.xml` declares the product in test scope
+only.
+
+**Existing test coverage:**
+- No statement for the product: `ProductionCodeAcceptanceTest#codeUnderCheckHoldsNoStatementForTheProduct`.
+- A production run loads no class of Proofware: `ProductionCodeAcceptanceTest#productionRunLoadsNoClassOfProofware`.
+
+---
+
+## As a Verifier (an AI or a person)
+
+### Hunt for a counterexample
+
+**Value:** so that a disagreement between the model and the code is found as a run that fails, not as
+an opinion from reading.
+
+**System use cases:** [Record a Verification Run](architecture.md#use-case-record-a-verification-run),
+[Check a Trace](architecture.md#use-case-check-a-trace).
+
+**Acceptance criteria:**
+- Given a hunt fixture drives the code into breaking an axiom, when the run is checked, then the axiom
+  is VIOLATED and the report names the fixture. The fixture needs no assertion.
+- Given a check finds no violation, when the report is written, then it says that no violation was
+  found in that trace. It does not say the model is proven or the code conforms.
+- Given a recorder fault occurred during the run, when the report is written, then the fault is listed
+  as a recorder fault and not as a violation, and the checker signals that the result is unreliable.
+
+**Sequence diagram:** Not yet drawn.
+
+**Code:** `io.proofware.check.Checker`, `io.proofware.check.Report`, `io.proofware.check.Main`. The
+acceptance fixture is `io.proofware.acceptance.office.BoxOffice`, whose `bookTogether` holds a defect
+that no assertion covers.
+
+**Existing test coverage:** acceptance tests first; unit tests are labelled.
+- Violation found by a fixture without an assertion: `BoxOfficeHuntTest#blockedSeatBookedTogether`
+  drives the run; `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture` asserts the
+  verdict.
+- Wording of a clean result: `CleanAndFaultyRunAcceptanceTest#cleanResultSaysOnlyThatNoViolationWasFoundInThisTrace`,
+  `CheckerProcessAcceptanceTest#exitStatusSignalsTheOutcomeToTheBuild`. Unit test:
+  `MainTest#cleanTraceGivesExitStatusZeroAndClaimsNoProof`.
+- Recorder fault: `CleanAndFaultyRunAcceptanceTest#recorderFaultIsListedApartFromViolationsAndMakesTheResultUnreliable`,
+  `CheckerProcessAcceptanceTest#exitStatusSignalsTheOutcomeToTheBuild`. Unit tests:
+  `MainTest#recorderFaultGivesExitStatusThree`, `CheckerTest#traceThatWasNotClosedIsUnreliable`.
+
+### Know what a run did not check
+
+**Value:** so that a clean result is not read as wider than it is.
+
+**System use cases:** [Check a Trace](architecture.md#use-case-check-a-trace).
+
+**Acceptance criteria:**
+- Given no world made the premise of an axiom true, when the report is written, then the axiom is NOT
+  EXERCISED and the report names the first part of the premise that was never met.
+- Given an axiom without a premise, when the report is written, then the axiom is HELD only if some
+  world gave a value to every variable of its leading universal quantifiers. When no world did, it is
+  NOT EXERCISED.
+- Given an axiom uses a symbol the binding does not declare, when the report is written, then the axiom
+  is NOT BOUND and the report lists the symbols it lacks.
+- Given a bound symbol was never true in any world, when the report is written, then the report names
+  that symbol.
+
+**Sequence diagram:** Not yet drawn.
+
+**Code:** `io.proofware.check.Checker`, `io.proofware.check.Report`.
+
+**Existing test coverage:** acceptance tests first; unit tests are labelled.
+- NOT EXERCISED with the unmet part: `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
+  Unit test: `CheckerTest#unmetPremiseIsNotExercisedAndNamesTheUnmetPart`.
+- HELD or NOT EXERCISED without a premise:
+  `VerificationRunAcceptanceTest#axiomWithoutPremiseIsHeldOnlyWhenSomeWorldGaveItsVariablesValues`.
+- NOT BOUND with the missing symbols: `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`.
+  Unit test: `CheckerTest#unboundSymbolIsNotBoundAndListed`.
+- Bound symbol never true: `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`. Unit test:
+  `CheckerTest#boundSymbolThatWasNeverTrueIsNamed`.

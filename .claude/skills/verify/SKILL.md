@@ -1,0 +1,108 @@
+---
+name: verify
+description: Verify skill
+---
+
+# /verify — Vote on the Frozen Snapshot of the Finished Diff
+
+Run after `/code` completes. It is the Commit procedure of CLAUDE.md "Negotiation" on the
+implementation snapshot.
+
+## MANDATORY: Freeze the snapshot
+
+Before any agent starts:
+
+```bash
+ROOT=$(git rev-parse --show-toplevel)
+git -C "$ROOT" add -N .    # new files enter the diff
+mkdir -p "$ROOT/target"
+git -C "$ROOT" diff > "$ROOT/target/snapshot.diff"
+shasum -a 256 "$ROOT/target/snapshot.diff"
+```
+
+Record the hash in the checklist. Every agent votes on this file and this hash. Any edit after the
+freeze cancels every vote: freeze again and run the vote again.
+
+## MANDATORY: Delete Approval Files Before Review Starts
+
+Before invoking any agent, you MUST delete any existing approval files:
+
+```bash
+ROOT=$(git rev-parse --show-toplevel)
+rm -f "$ROOT/.claude/.domain-approved" \
+      "$ROOT/.claude/.architecture-approved" \
+      "$ROOT/.claude/.code-approved" \
+      "$ROOT/.claude/.po-approved" \
+      "$ROOT/.claude/.professor-approved"
+```
+
+## Vote
+
+First decide whether PO joins this round: check the diff's own commit intent, checklist, or
+citations for whether it implements or claims to satisfy one or more `business_use_cases.md`
+entries. If yes, PO is a required reviewer, not optional.
+
+Run all applicable independent adversarial reviews in parallel:
+
+1. Domain Agent (selected model)
+2. Architecture Agent (selected model)
+3. Code Agent (selected model)
+4. PO Agent — only when the diff touches an existing business use case, per its own VERIFY
+   section (Adversarial Business-Intent Traceability): confirms every satisfied AC is cited by
+   a real, accurate test, and that any anticipating `TODO` note is graduated in this diff.
+5. Professor Agent (selected model) — on every vote, per its own VERIFY section.
+
+Each agent gets the snapshot path, its hash and the agreed positions table verbatim, and checks
+the change against its invariants and the agreed table:
+- an invariant that fails for a realistic case
+- an edge case the change handles wrong
+- a silent failure path
+- a departure from an agreed Firm or Fixed item
+
+A blocking finding names the realistic case, the rule it breaks and what goes wrong. When there is
+none, vote READY. A READY with no findings is a complete answer.
+
+Each agent votes READY (VERIFIED) | ABORT (FLAWED) | QUESTION (UNCERTAIN), plus non-blocking
+suggestions. Suggestions are reported to the developer and never block (CLAUDE.md "Review
+severity"). An agent that does not answer counts as ABORT.
+
+## HARD FAIL: Incomplete Structural Change
+
+`/verify` MUST return FLAWED if:
+- A structural change (type, signature, contract) was made
+- And evidence suggests not all dependencies were updated
+- Even if the code compiles or tests pass
+
+Signals include:
+- Remaining usage of old types or shapes
+- Asymmetric signatures
+- Follow-up fixes required after review
+
+This is a closure failure, not a correctness issue.
+
+## HARD FAIL: Ungraduated TODO Note
+
+`/verify` MUST return FLAWED if the diff implements something a spec-round `TODO`-
+marked note (in `architecture.md`, `domain_spec.md`, or a module doc) was anticipating, and
+that note is still quoted and `TODO`-prefixed rather than graduated (quotes and prefix
+stripped) as part of this same diff. A settled implementation documented by a still-provisional
+note is a closure failure, same category as the structural-change check above.
+
+## MANDATORY: Write Approval Files on Unanimous READY
+
+After ALL agents in this round (four, plus PO when it participated) vote READY
+on the same hash, re-hash the working tree's diff. If it differs from the voted hash, the votes
+are cancelled. Otherwise you MUST write approval files:
+
+```bash
+ROOT=$(git rev-parse --show-toplevel)
+echo "approved" > "$ROOT/.claude/.domain-approved"
+echo "approved" > "$ROOT/.claude/.architecture-approved"
+echo "approved" > "$ROOT/.claude/.code-approved"
+echo "approved" > "$ROOT/.claude/.professor-approved"
+# Only when PO participated this round:
+echo "approved" > "$ROOT/.claude/.po-approved"
+```
+
+If any agent votes ABORT or QUESTION, do NOT write approval files. Report each finding in a position
+report (CLAUDE.md "Negotiation") for the developer to decide.

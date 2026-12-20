@@ -1,10 +1,10 @@
 # Proofware
 
-Proofware checks recorded runs of Java code against a formal theory. You write the theory as a text file
-of statements. A binding says which events of your code make which symbols of the theory true. While your
-tests run, an agent records those events as facts. A checker then gives every axiom of the theory a
-verdict over the recorded facts. Your code is not changed, and the theory is not copied. See
-[architecture.md §1](docs/architecture.md#1-high-level-architectural-purpose).
+Proofware checks recorded runs of Java code against a formal model. You write the model as a Java class,
+with a typed DSL for sorts, symbols and axioms. A binding says which events of your code make which
+symbols of the model true. While your tests run, an agent records those events as facts. A checker
+then gives every axiom of the model a verdict over the recorded facts. A verdict is evidence about the
+recorded runs, never a proof. Your code is not changed. See [architecture.md §1](docs/architecture.md#1-high-level-architectural-purpose).
 
 ## What it is not
 
@@ -18,16 +18,17 @@ The full list is in [domain_spec.md §1](docs/domain_spec.md#explicit-non-goals)
 
 1. **Verification run.** You start the test JVM with the agent and your binding. The test runner drives
    the code. The agent records the events the binding names and writes them as facts to a trace file.
-2. **Check.** After that JVM has ended, the checker runs in a separate process. It reads the theory file
-   and the trace, prints a report and ends with an exit status.
+2. **Check.** After that JVM has ended, the checker runs in a separate process. It loads the model class,
+   reads the trace, prints a report, writes it as a machine report under
+   `target/proofware-reports`, prints that file's path on stderr and ends with an exit status.
 
 The two halves never run together. They meet only in the trace file. The border diagram is in
 [architecture.md §2](docs/architecture.md#2-architectural-borders).
 
 ## Modules
 
-- `io.proofware.core` is the product: one JAR that is the binding API, the agent (`-javaagent`) and the
-  checker (`java -jar`). It depends on the JDK only.
+- `io.proofware.core` is the product: one JAR that is the model DSL, the binding API, the agent
+  (`-javaagent`) and the checker (`io.proofware.check.Main`). It depends on the JDK only.
 - `io.proofware.acceptance` is a box office sample with a planted defect, checked end to end through the
   agent and the checker.
 
@@ -59,19 +60,22 @@ there.
 After the build, run the checker on the trace the sample left behind:
 
 ```sh
-"$JAVA_HOME"/bin/java -jar io.proofware.core/target/io.proofware.core-1.0.0-SNAPSHOT.jar \
-    io.proofware.acceptance/src/test/resources/office.theory.md \
-    io.proofware.acceptance/target/proofware/trace.jsonl
+"$JAVA_HOME"/bin/java \
+    -cp io.proofware.core/target/io.proofware.core-1.0.0-SNAPSHOT.jar:io.proofware.acceptance/target/test-classes \
+    io.proofware.check.Main \
+    io.proofware.acceptance.office.OfficeModel \
+    "$(ls -t io.proofware.acceptance/target/proofware/run-defect-*.jsonl | head -1)"
 ```
 
-It prints this report and ends with exit status 1. The line numbers `:23` and `:66` depend on the
+It prints this report, writes the machine report and prints its path on stderr, and ends with exit
+status 1. The line numbers `:23` and `:66` depend on the
 source, and the name `Ticket#1` on the order the tests run.
 
 ```text
 trace: 6 worlds, 0 facts dropped outside a world, 0 probe failures
-bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled
-bound symbols never true in any world: Cancelled
-verdicts: 1 VIOLATED, 1 HELD, 1 NOT EXERCISED, 1 NOT BOUND, 0 NOT EVALUABLE
+bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat
+bound symbols never true in any world: Cancelled, requestedSeat
+verdicts: 1 VIOLATED, 2 HELD, 2 NOT EXERCISED, 1 NOT BOUND
 result: 1 violated
 
 office.A1  HELD           premise true in 5 of 6 worlds
@@ -80,6 +84,8 @@ office.A2  VIOLATED       in 1 of 6 worlds; first: BoxOfficeHuntTest#blockedSeat
                           Blocked at io.proofware.acceptance.office.BoxOffice.<init>:23
                           Issued at io.proofware.acceptance.office.BoxOffice.issue:66
 office.A3  NOT EXERCISED  premise never true; first part never met: Cancelled(s1)
+office.A5  HELD           evaluated in 6 of 6 worlds
+office.A6  NOT EXERCISED  no world gives the variables a value
 
 office.A4  NOT BOUND      Refunded
 ```
@@ -89,12 +95,16 @@ office.A4  NOT BOUND      Refunded
   and the code location of each fact involved.
 - `office.A3` is NOT EXERCISED: no world cancelled the show, so the premise was never true.
 - `office.A4` is NOT BOUND: the binding does not declare `Refunded`, so the axiom was not checked.
+- `office.A5` has no premise. It is HELD: it was evaluated in all 6 worlds, and the show is not cancelled
+  in any of them.
+- `office.A6` has no premise. It is NOT EXERCISED: no world has a waiting-list request, so its variable
+  `r` never got a value.
 
 ## Status and documentation
 
 Proofware is version 1.0.0-SNAPSHOT and is not published to any Maven repository.
 
-- [User guide](user_guide.md): how to write a theory and a binding, run the checker and read the report.
+- [User guide](user_guide.md): how to write a model and a binding, run the checker and read the report.
 - [docs/domain_spec.md](docs/domain_spec.md): the terms, the invariants and the non-goals.
 - [docs/architecture.md](docs/architecture.md): the structure and the use cases.
 - [docs/business_use_cases.md](docs/business_use_cases.md): the roles and their acceptance criteria.
