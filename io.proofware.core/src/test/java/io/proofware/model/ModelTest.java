@@ -4,6 +4,7 @@ import static io.proofware.model.Dsl.STATE;
 import static io.proofware.model.Dsl.axiom;
 import static io.proofware.model.Dsl.def;
 import static io.proofware.model.Dsl.exists;
+import static io.proofware.model.Dsl.func;
 import static io.proofware.model.Dsl.pred;
 import static io.proofware.model.Dsl.sort;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,12 +19,27 @@ class ModelTest {
 
   private interface Till {}
 
+  private interface Clerk {}
+
+  private interface Day {}
+
   private static final Sort<Order> ORDER = sort("t.V1", "Order");
   private static final Sort<Till> TILL = sort("t.V2", "Till");
   private static final Pred2<State, Order> PAID = pred("t.V3", "Paid", STATE, ORDER);
   private static final Pred1<Till> OPEN = pred("t.V4", "Open", TILL);
+  private static final Sort<Clerk> CLERK = sort("t.V5", "Clerk");
+  private static final Sort<Day> DAY = sort("t.V6", "Day");
+  private static final Pred3<State, Order, Clerk> SOLD_BY =
+      pred("t.V7", "SoldBy", STATE, ORDER, CLERK);
+  private static final Pred4<Order, Till, Clerk, Day> ROUTED =
+      pred("t.V8", "Routed", ORDER, TILL, CLERK, DAY);
+  private static final Func3<Order, Till, Clerk, Day> CHARGED_ON =
+      func("t.V10", "chargedOn", ORDER, TILL, CLERK, DAY);
   private static final Var<State> S = STATE.var("s");
   private static final Var<Order> O = ORDER.var("o");
+  private static final Var<Till> T = TILL.var("t");
+  private static final Var<Clerk> C = CLERK.var("c");
+  private static final Var<Day> D = DAY.var("d");
 
   private static Axiom axiomOf(String id, Formula formula, Var<?>... forAll) {
     return axiom(id).forAll(forAll).holds(formula).gloss("a gloss");
@@ -149,5 +165,86 @@ class ModelTest {
 
     assertThat(Model.symbolsOf(paying.of(S, O).and(OPEN.of(TILL.var("t")))))
         .containsExactly("Paid", "Open");
+  }
+
+  @Test
+  void wideSymbolsHaveOneFactNamePerPlaceMinusTheStateOfFluent() {
+    Model model = Model.of(List.of(ORDER, TILL, CLERK, DAY, SOLD_BY, ROUTED, CHARGED_ON),
+        List.of());
+
+    assertThat(model.factSize("SoldBy")).isEqualTo(2);
+    assertThat(model.factSize("Routed")).isEqualTo(4);
+    assertThat(model.factSize("chargedOn")).isEqualTo(4);
+  }
+
+  @Test
+  void wideSymbolAppliedToWrongArgumentsIsRejected() {
+    Def3<Order, Till, Clerk> served = def("t.V11", "Served", O, T, C, exists(D, ROUTED.of(O, T, C,
+        D)));
+    List<Declaration> declared = List.of(ORDER, TILL, CLERK, DAY, SOLD_BY, ROUTED, CHARGED_ON,
+        served);
+
+    assertWideRejected(declared, new AppliedPredicate(SOLD_BY, List.of(S, O)),
+        "axiom t.A1: SoldBy takes 3 arguments, found 2");
+    assertWideRejected(declared, new AppliedPredicate(SOLD_BY, List.of(S, O, T)),
+        "axiom t.A1: argument 3 of SoldBy is a Till, not a Clerk");
+    assertWideRejected(declared, new AppliedPredicate(ROUTED, List.of(O, T, C)),
+        "axiom t.A1: Routed takes 4 arguments, found 3");
+    assertWideRejected(declared, new AppliedPredicate(ROUTED, List.of(O, T, C, C)),
+        "axiom t.A1: argument 4 of Routed is a Clerk, not a Day");
+    assertWideRejected(declared, new AppliedPredicate(served, List.of(O, T)),
+        "axiom t.A1: Served takes 3 arguments, found 2");
+    assertWideRejected(declared, new AppliedPredicate(served, List.of(O, T, D)),
+        "axiom t.A1: argument 3 of Served is a Day, not a Clerk");
+    assertWideRejected(declared,
+        new AppliedFunction<Day>(CHARGED_ON, List.of(O, T)).eq(D),
+        "axiom t.A1: chargedOn takes 3 arguments, found 2");
+    assertWideRejected(declared,
+        new AppliedFunction<Day>(CHARGED_ON, List.of(O, T, D)).eq(D),
+        "axiom t.A1: argument 3 of chargedOn is a Day, not a Clerk");
+  }
+
+  private static void assertWideRejected(List<Declaration> declared, Formula formula,
+      String message) {
+    assertThatThrownBy(() -> Model.of(declared,
+        List.of(axiomOf("t.A1", formula, S, O, T, C, D))))
+        .isInstanceOf(ModelException.class)
+        .hasMessage(message);
+  }
+
+  @Test
+  void nullInTheLastNewPlaceOfWideSymbolIsRejected() {
+    Pred3<State, Order, Clerk> noClerkSort = pred("t.V7", "SoldBy", STATE, ORDER, null);
+    Pred4<Order, Till, Clerk, Day> noDaySort = pred("t.V8", "Routed", ORDER, TILL, CLERK, null);
+    Def3<Order, Till, Clerk> noClerkVar = def("t.V11", "Served", O, T, null,
+        exists(D, ROUTED.of(O, T, C, D)));
+    Func3<Order, Till, Clerk, Day> noClerkArgument =
+        func("t.V10", "chargedOn", ORDER, TILL, null, DAY);
+
+    assertThatThrownBy(() -> Model.of(List.of(ORDER, noClerkSort), List.of()))
+        .isInstanceOf(ModelException.class).hasMessageContaining("null part");
+    assertThatThrownBy(() -> Model.of(List.of(ORDER, noDaySort), List.of()))
+        .isInstanceOf(ModelException.class).hasMessageContaining("null part");
+    assertThatThrownBy(() -> Model.of(List.of(ORDER, noClerkVar), List.of()))
+        .isInstanceOf(ModelException.class).hasMessageContaining("null part");
+    assertThatThrownBy(() -> Model.of(List.of(ORDER, noClerkArgument), List.of()))
+        .isInstanceOf(ModelException.class).hasMessageContaining("null part");
+  }
+
+  @Test
+  void threeParameterDefinitionPassesTheScopeCheck() {
+    Def3<Order, Till, Clerk> served = def("t.V11", "Served", O, T, C, exists(D, ROUTED.of(O, T, C,
+        D)));
+    Def3<Order, Till, Clerk> leaking = def("t.V12", "Leaking", O, T, C, ROUTED.of(O, T, C, D));
+
+    Model model = Model.of(List.of(ORDER, TILL, CLERK, DAY, ROUTED, served),
+        List.of(axiomOf("t.A1", served.of(O, T, C), O, T, C)));
+
+    assertThat(model.symbol("Served")).isEqualTo(served);
+    assertThat(model.axioms()).hasSize(1);
+    assertThatThrownBy(() -> Model.of(List.of(ORDER, TILL, CLERK, DAY, ROUTED, leaking),
+        List.of()))
+        .isInstanceOf(ModelException.class)
+        .hasMessage("variable d is not bound by a quantifier in definition Leaking");
   }
 }

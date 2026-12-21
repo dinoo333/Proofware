@@ -4,6 +4,7 @@ import static io.proofware.model.Dsl.STATE;
 import static io.proofware.model.Dsl.and;
 import static io.proofware.model.Dsl.axiom;
 import static io.proofware.model.Dsl.constant;
+import static io.proofware.model.Dsl.def;
 import static io.proofware.model.Dsl.exists;
 import static io.proofware.model.Dsl.func;
 import static io.proofware.model.Dsl.lt;
@@ -21,17 +22,32 @@ class DslTest {
 
   private interface Ticket {}
 
+  private interface Guest {}
+
+  private interface Hall {}
+
   private static final Sort<Seat> SEAT = sort("t.V1", "Seat");
   private static final Sort<Ticket> TICKET = sort("t.V2", "Ticket");
   private static final Pred0 CANCELLED = pred("t.V3", "Cancelled");
   private static final Pred1<Seat> BLOCKED = pred("t.V4", "Blocked", SEAT);
   private static final Pred2<State, Ticket> ISSUED = pred("t.V5", "Issued", STATE, TICKET);
   private static final Func1<Ticket, Seat> SEAT_OF = func("t.V6", "seatOf", TICKET, SEAT);
+  private static final Sort<Guest> GUEST = sort("t.V8", "Guest");
+  private static final Sort<Hall> HALL = sort("t.V9", "Hall");
+  private static final Pred3<State, Seat, Guest> SOLD = pred("t.V10", "Sold", STATE, SEAT, GUEST);
+  private static final Pred4<Seat, Guest, Ticket, Hall> PLACED =
+      pred("t.V11", "Placed", SEAT, GUEST, TICKET, HALL);
+  private static final Func3<Seat, Guest, Hall, Ticket> TICKET_FOR =
+      func("t.V12", "ticketFor", SEAT, GUEST, HALL, TICKET);
+  private static final Var<Guest> G = GUEST.var("g");
+  private static final Var<Hall> H = HALL.var("h");
   private static final Const<Seat> FRONT = constant("t.V7", "front", SEAT);
   private static final Var<State> S = STATE.var("s");
   private static final Var<State> S2 = STATE.var("s2");
   private static final Var<Ticket> K = TICKET.var("k");
   private static final Var<Seat> T = SEAT.var("t");
+  private static final Def3<State, Seat, Guest> HELD_FOR =
+      def("t.V13", "HeldFor", S, T, G, SOLD.of(S, T, G));
 
   @Test
   void conjunctionAndDisjunctionAreFlattened() {
@@ -77,5 +93,46 @@ class DslTest {
     assertThat(axiom.forAll()).containsExactly(S, K, T);
     assertThat(axiom.text()).isEqualTo("∀s,k,t. Blocked(t) ∧ Issued(s,k) → seatOf(k) ≠ t");
     assertThat(axiom.gloss()).isEqualTo("No ticket is issued for a blocked seat.");
+  }
+
+  @Test
+  void widerSymbolsListTheirSortsAndParametersInOrder() {
+    assertThat(SOLD.sorts()).containsExactly(STATE, SEAT, GUEST);
+    assertThat(SOLD.fluent()).isTrue();
+    assertThat(PLACED.sorts()).containsExactly(SEAT, GUEST, TICKET, HALL);
+    assertThat(PLACED.fluent()).isFalse();
+    assertThat(HELD_FOR.parameters()).containsExactly(S, T, G);
+    assertThat(HELD_FOR.sorts()).containsExactly(STATE, SEAT, GUEST);
+    assertThat(HELD_FOR.fluent()).isTrue();
+    assertThat(TICKET_FOR.arguments()).containsExactly(SEAT, GUEST, HALL);
+    assertThat(TICKET_FOR.result()).isEqualTo(TICKET);
+  }
+
+  @Test
+  void widerSymbolsBuildAtomsAndTermsWithArgumentsInOrder() {
+    Atom sold = SOLD.of(S, T, G);
+    Atom placed = PLACED.of(T, G, K, H);
+    Atom heldFor = HELD_FOR.of(S, T, G);
+    Term<Ticket> ticket = TICKET_FOR.of(T, G, H);
+
+    assertThat(sold).isEqualTo(new AppliedPredicate(SOLD, List.of(S, T, G)));
+    assertThat(sold.arguments()).containsExactly(S, T, G);
+    assertThat(placed.arguments()).containsExactly(T, G, K, H);
+    assertThat(placed.predicate()).isEqualTo(PLACED);
+    assertThat(heldFor.arguments()).containsExactly(S, T, G);
+    assertThat(heldFor.predicate()).isEqualTo(HELD_FOR);
+    assertThat(ticket).isEqualTo(new AppliedFunction<Ticket>(TICKET_FOR, List.of(T, G, H)));
+    assertThat(ticket.sort()).isEqualTo(TICKET);
+  }
+
+  @Test
+  void textRendersThreePlaceAtomAndThreeArgumentTerm() {
+    Formula formula = SOLD.of(S, T, G).and(PLACED.of(T, G, K, H))
+        .implies(TICKET_FOR.of(T, G, H).eq(K));
+
+    assertThat(Text.of(TICKET_FOR.of(T, G, H))).isEqualTo("ticketFor(t,g,h)");
+    assertThat(formula.text())
+        .isEqualTo("Sold(s,t,g) ∧ Placed(t,g,k,h) → ticketFor(t,g,h) = k");
+    assertThat(HELD_FOR.of(S, T, G).text()).isEqualTo("HeldFor(s,t,g)");
   }
 }

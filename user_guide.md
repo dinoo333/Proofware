@@ -45,7 +45,8 @@ package `io.proofware.model`, and it returns them from a method with this signat
 public static Model model()
 ```
 
-The Java compiler checks the sorts and the number of arguments of every symbol. `Model.of` checks the
+The Java compiler checks the sorts and the number of arguments of every symbol, for the widths in the table
+below. `Model.of` checks the
 rest when the checker calls `model()`.
 
 ### Signature
@@ -57,10 +58,10 @@ a binding and a trace use.
 | Method | Declares |
 |---|---|
 | `sort(id, name)` | a sort |
-| `pred(id, name)`, `pred(id, name, S1)`, `pred(id, name, S1, S2)` | a predicate with zero, one or two arguments, of the given sorts |
-| `func(id, name, S1, R)`, `func(id, name, S1, S2, R)` | a function with one or two arguments and a value of sort `R` |
+| `pred(id, name)`, `pred(id, name, S1)`, `pred(id, name, S1, S2)`, `pred(id, name, S1, S2, S3)`, `pred(id, name, S1, S2, S3, S4)` | a predicate with zero to four arguments, of the given sorts |
+| `func(id, name, S1, R)`, `func(id, name, S1, S2, R)`, `func(id, name, S1, S2, S3, R)` | a function with one to three arguments and a value of sort `R` |
 | `constant(id, name, S)` | a constant of sort `S` |
-| `def(id, name, body)`, `def(id, name, x, body)`, `def(id, name, x, y, body)` | a predicate with zero, one or two parameters, defined as equivalent to the formula `body` |
+| `def(id, name, body)`, `def(id, name, x, body)`, `def(id, name, x, y, body)`, `def(id, name, x, y, z, body)` | a predicate with zero to three parameters, defined as equivalent to the formula `body` |
 
 - Each sort has a marker type, such as `interface Seat {}`. A `Sort<Seat>` keeps the seats apart from
   the other sorts at compile time.
@@ -97,8 +98,8 @@ says in words what the axiom says.
 
 | Write | Meaning |
 |---|---|
-| `P.of(x)`, `P.of(x, y)`; a predicate without arguments is itself a formula | an atom |
-| `f.of(x)`, `f.of(x, y)` | a function application, a term |
+| `P.of(x)`, `P.of(x, y)`, `P.of(x, y, z)`, `P.of(w, x, y, z)`; a predicate without arguments is itself a formula | an atom |
+| `f.of(x)`, `f.of(x, y)`, `f.of(x, y, z)` | a function application, a term |
 | `a.and(b)`, `and(a, b, …)` | and |
 | `a.or(b)`, `or(a, b, …)` | or |
 | `a.implies(b)` | implies |
@@ -268,7 +269,7 @@ with no current world is dropped and counted. A dropped fact makes the result un
 `facts.fact(symbol, names...)` records that a bound symbol holds for the named individuals in the current
 world. The number of names depends on the symbol:
 
-- a predicate: one name per sort; a fluent leaves out its state;
+- a predicate: one name per sort, in order; a fluent leaves out its state;
 - a function: the names of its arguments, then the name of its value;
 - a constant: one name, its value.
 

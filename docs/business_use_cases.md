@@ -13,6 +13,71 @@ A unit test covers the behaviour of a class and is not an acceptance test.
 
 ## As a Developer
 
+### State a relation of more than two places in a model
+
+**Value:** so that a model covers more of what a developer can state about the code, and the run still
+judges it. The verdicts speak of the runs checked only: they do not say the code conforms to the model.
+The number of places is not unbounded.
+
+**System use cases:** [Check a Trace](architecture.md#use-case-check-a-trace).
+
+**Acceptance criteria:**
+- Given a model with a predicate of three places, or of four places, when the checker runs on the trace
+  of a verification run, then its axioms get verdicts like any other axiom.
+- Given a model with a definition of three parameters, when the checker runs on the trace of a
+  verification run, then its axioms get verdicts.
+- Given a model with a function of three arguments, when the checker runs on the trace of a verification
+  run, then its axioms get verdicts.
+- Given an axiom is violated through such a symbol, when the report is written, then it names the test
+  that opened the world, the name of every place of the violating fact and the code location of each
+  recorded fact the axiom reads directly. Facts read through the body of a definition are not listed:
+  the checker lists only the facts an axiom reads directly, as it does for every definition.
+- Given a symbol applied to a different number of arguments than it declares, when the checker builds
+  the model, then the model is rejected as input that cannot be used and no verdict is given.
+- Given a model whose symbols have two places or fewer, when the checker runs, then its verdicts and
+  rejections are those it had before.
+
+**Sequence diagram:** Not yet drawn.
+
+**Code:** `io.proofware.model.Pred3`, `io.proofware.model.Pred4`, `io.proofware.model.Def3` and
+`io.proofware.model.Func3` (the symbols of more places); the permits of `io.proofware.model.Predicate`,
+`io.proofware.model.Definition` and `io.proofware.model.Function`; the overloads of
+`io.proofware.model.Dsl` (`pred` with three and four sorts, `def` with three parameters, `func` with
+three arguments).
+
+**Existing test coverage:** acceptance tests first; unit tests are labelled. The verdicts are evidence
+of the runs checked only.
+- Predicate of three or of four places gets verdicts:
+  `WideOfficeAcceptanceTest#threePlaceAndFourPlaceFluentsGetVerdictsOnHuntAndCleanRuns`. Unit tests:
+  `CheckerTest#threePlaceFluentVerdictDependsOnItsThirdPlace`,
+  `CheckerTest#fourPlacePredicateVerdictDependsOnItsFourthPlace`,
+  `DslTest#widerSymbolsListTheirSortsAndParametersInOrder`,
+  `DslTest#widerSymbolsBuildAtomsAndTermsWithArgumentsInOrder`,
+  `DslTest#textRendersThreePlaceAtomAndThreeArgumentTerm`,
+  `ModelTest#wideSymbolsHaveOneFactNamePerPlaceMinusTheStateOfFluent`,
+  `ModelTest#nullInTheLastNewPlaceOfWideSymbolIsRejected`.
+- Definition of three parameters gets verdicts:
+  `WideOfficeAcceptanceTest#axiomOverUnboundThreeParameterDefinitionDecidesVerdict`. Unit tests:
+  `CheckerTest#threeParameterDefinitionIsReplacedByItsBodyInOrder`,
+  `ModelTest#threeParameterDefinitionPassesTheScopeCheck`.
+- Function of three arguments gets verdicts. Partial: the Box Office fixture has no function of three
+  arguments, so no acceptance test covers it. Unit tests:
+  `CheckerTest#threeArgumentFunctionGivesItsValueFromItsThreeArguments`,
+  `CheckerTest#missingThreeArgumentFunctionValueMakesEqAndNeFalse`,
+  `CheckerTest#threeArgumentFunctionWithTwoValuesIsRecorderFault`.
+- Violation through such a symbol names the test, every place and the code location of each fact the
+  axiom reads directly: `WideOfficeAcceptanceTest#reportNamesTheTestThePlacesAndTheCodeLocationOfTheViolatingFact`.
+  It does not show that facts read through a definition body are left out.
+- Symbol applied to a different number of arguments than it declares is rejected:
+  `WideOfficeAcceptanceTest#modelApplyingThreePlacePredicateToTwoArgumentsIsRejected`. Unit tests:
+  `ModelTest#wideSymbolAppliedToWrongArgumentsIsRejected`,
+  `CheckerTest#factOfWidePredicateOrFunctionWithWrongNumberOfNamesIsRejected`.
+- Models of two places or fewer keep their verdicts and rejections, shown by the existing acceptance
+  tests of the two-place Box Office model: `VerificationRunAcceptanceTest#everyAxiomGetsExactlyOneVerdict`,
+  `VerificationRunAcceptanceTest#plantedDefectIsFoundByTheHuntFixture`,
+  `VerificationRunAcceptanceTest#reportSaysWhatTheRunDidNotCheck`,
+  `UnusableInputAcceptanceTest#modelWithVariableThatNoQuantifierBindsIsRejected`.
+
 ### Bind the symbols of a model to events of the code
 
 **Value:** so that a model judges the code as it is: no statement is added to the code under check,

@@ -14,10 +14,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.proofware.model.Const;
 import io.proofware.model.Def2;
+import io.proofware.model.Def3;
 import io.proofware.model.Func1;
+import io.proofware.model.Func3;
 import io.proofware.model.Model;
 import io.proofware.model.Pred1;
 import io.proofware.model.Pred2;
+import io.proofware.model.Pred3;
+import io.proofware.model.Pred4;
 import io.proofware.model.Sort;
 import io.proofware.model.State;
 import io.proofware.model.Var;
@@ -61,6 +65,54 @@ class CheckerTest {
           axiom("shop.A4").forAll(S, O)
               .holds(AUDITED.of(S, O).and(PAID.of(S, O)).implies(DONE.of(S, O)))
               .gloss("An audited paid order is done.")));
+
+  private static final Sort<Clerk> CLERK = sort("wide.V1", "Clerk");
+  private static final Sort<Day> DAY = sort("wide.V2", "Day");
+  private static final Sort<Node> NODE = sort("wide.V3", "Node");
+  private static final Pred3<State, Order, Clerk> SOLD_BY =
+      pred("wide.V4", "SoldBy", STATE, ORDER, CLERK);
+  private static final Pred4<Order, Till, Clerk, Day> ROUTED =
+      pred("wide.V5", "Routed", ORDER, TILL, CLERK, DAY);
+  private static final Func3<Order, Till, Clerk, Day> CHARGED_ON =
+      func("wide.V6", "chargedOn", ORDER, TILL, CLERK, DAY);
+  private static final Pred3<Node, Node, Node> BETWEEN =
+      pred("wide.V7", "Between", NODE, NODE, NODE);
+  private static final Var<Till> T = TILL.var("t");
+  private static final Var<Clerk> C = CLERK.var("c");
+  private static final Var<Clerk> C2 = CLERK.var("k");
+  private static final Var<Day> D = DAY.var("d");
+  private static final Var<Day> D2 = DAY.var("e");
+  private static final Var<Node> X = NODE.var("x");
+  private static final Var<Node> Y = NODE.var("y");
+  private static final Var<Node> Z = NODE.var("z");
+  /** The body reads the third place first: the definition maps its parameters by position. */
+  private static final Def3<Node, Node, Node> VIA =
+      def("wide.V8", "Via", X, Y, Z, BETWEEN.of(Z, Y, X));
+
+  private static final Model WIDE = Model.of(
+      List.of(ORDER, TILL, CLERK, DAY, NODE, SOLD_BY, ROUTED, CHARGED_ON, BETWEEN, VIA),
+      List.of(
+          axiom("wide.A1").forAll(S, O, C, C2)
+              .holds(SOLD_BY.of(S, O, C).and(SOLD_BY.of(S, O, C2)).implies(C.eq(C2)))
+              .gloss("An order is sold by one clerk."),
+          axiom("wide.A2").forAll(O, T, C, D, D2)
+              .holds(ROUTED.of(O, T, C, D).and(ROUTED.of(O, T, C, D2)).implies(D.eq(D2)))
+              .gloss("A delivery is routed on one day."),
+          axiom("wide.A3").forAll(O, T, C, D)
+              .holds(ROUTED.of(O, T, C, D).implies(CHARGED_ON.of(O, T, C).eq(D)))
+              .gloss("A routed delivery is charged on its day."),
+          axiom("wide.A4").forAll(O, T, C, D)
+              .holds(ROUTED.of(O, T, C, D).implies(CHARGED_ON.of(O, T, C).ne(D)))
+              .gloss("A routed delivery is charged on another day."),
+          axiom("wide.A5").forAll(X, Y, Z)
+              .holds(VIA.of(X, Y, Z).implies(BETWEEN.of(Z, Y, X)))
+              .gloss("A stop reached via two others lies between them, in reverse."),
+          axiom("wide.A6").forAll(X, Y, Z)
+              .holds(VIA.of(X, Y, Z).implies(BETWEEN.of(X, Y, Z)))
+              .gloss("A stop reached via two others lies between them, in order.")));
+
+  private static final List<String> WIDE_BOUND =
+      List.of("SoldBy", "Routed", "chargedOn", "Between");
 
   /** Two worlds: an order paid then shipped, and an order shipped before it was paid. */
   private static List<TraceRecord> shopTrace() {
@@ -318,6 +370,108 @@ class CheckerTest {
     assertThatThrownBy(() -> Checker.check(SHOP, shopTrace(), Set.of("shop.A9")))
         .isInstanceOf(CheckInputException.class)
         .hasMessage("the model has no axiom shop.A9");
+  }
+
+  private interface Clerk {}
+
+  private interface Day {}
+
+  private interface Node {}
+
+  @Test
+  void threePlaceFluentVerdictDependsOnItsThirdPlace() {
+    Report twoClerks = Checker.check(WIDE, trace(WIDE_BOUND,
+        fact(1, "SoldBy", "o1", "c1"), fact(2, "SoldBy", "o1", "c2")), Set.of("wide.A1"));
+    Report twoOrders = Checker.check(WIDE, trace(WIDE_BOUND,
+        fact(1, "SoldBy", "o1", "c1"), fact(2, "SoldBy", "o2", "c1")), Set.of("wide.A1"));
+
+    assertThat(twoClerks.entry("wide.A1").verdict()).isEqualTo(Verdict.VIOLATED);
+    assertThat(twoClerks.entry("wide.A1").lines()).contains("s=2  o=o1  c=c1  k=c2");
+    assertThat(twoOrders.entry("wide.A1").verdict()).isEqualTo(Verdict.HELD);
+  }
+
+  @Test
+  void fourPlacePredicateVerdictDependsOnItsFourthPlace() {
+    Report twoDays = Checker.check(WIDE, trace(WIDE_BOUND,
+        fact(1, "Routed", "o1", "t1", "c1", "d1"), fact(2, "Routed", "o1", "t1", "c1", "d2")),
+        Set.of("wide.A2"));
+    Report twoClerks = Checker.check(WIDE, trace(WIDE_BOUND,
+        fact(1, "Routed", "o1", "t1", "c1", "d1"), fact(2, "Routed", "o1", "t1", "c2", "d2")),
+        Set.of("wide.A2"));
+
+    assertThat(twoDays.entry("wide.A2").verdict()).isEqualTo(Verdict.VIOLATED);
+    assertThat(twoDays.entry("wide.A2").lines()).contains("o=o1  t=t1  c=c1  d=d1  e=d2");
+    assertThat(twoClerks.entry("wide.A2").verdict()).isEqualTo(Verdict.HELD);
+  }
+
+  @Test
+  void threeArgumentFunctionGivesItsValueFromItsThreeArguments() {
+    List<String> bound = WIDE_BOUND;
+
+    Report sameArguments = Checker.check(WIDE, trace(bound,
+        fact(1, "Routed", "o1", "t1", "c1", "d1"), fact(2, "chargedOn", "o1", "t1", "c1", "d1")),
+        Set.of("wide.A3", "wide.A4"));
+    Report otherDay = Checker.check(WIDE, trace(bound,
+        fact(1, "Routed", "o1", "t1", "c1", "d1"), fact(2, "chargedOn", "o1", "t1", "c1", "d2")),
+        Set.of("wide.A3", "wide.A4"));
+
+    assertThat(sameArguments.entry("wide.A3").verdict()).isEqualTo(Verdict.HELD);
+    assertThat(sameArguments.entry("wide.A4").verdict()).isEqualTo(Verdict.VIOLATED);
+    assertThat(otherDay.entry("wide.A3").verdict()).isEqualTo(Verdict.VIOLATED);
+    assertThat(otherDay.entry("wide.A4").verdict()).isEqualTo(Verdict.HELD);
+  }
+
+  @Test
+  void missingThreeArgumentFunctionValueMakesEqAndNeFalse() {
+    Report otherClerk = Checker.check(WIDE, trace(WIDE_BOUND,
+        fact(1, "Routed", "o1", "t1", "c1", "d1"), fact(2, "chargedOn", "o1", "t1", "c2", "d1")),
+        Set.of("wide.A3", "wide.A4"));
+    Report noValue = Checker.check(WIDE, trace(WIDE_BOUND,
+        fact(1, "Routed", "o1", "t1", "c1", "d1")), Set.of("wide.A3", "wide.A4"));
+
+    assertThat(otherClerk.entry("wide.A3").verdict()).isEqualTo(Verdict.VIOLATED);
+    assertThat(otherClerk.entry("wide.A4").verdict()).isEqualTo(Verdict.VIOLATED);
+    assertThat(noValue.entry("wide.A3").verdict()).isEqualTo(Verdict.VIOLATED);
+    assertThat(noValue.entry("wide.A4").verdict()).isEqualTo(Verdict.VIOLATED);
+    assertThat(noValue.unreliable()).isFalse();
+  }
+
+  @Test
+  void threeParameterDefinitionIsReplacedByItsBodyInOrder() {
+    Report forward = Checker.check(WIDE, trace(WIDE_BOUND,
+        fact(1, "Between", "n1", "n2", "n3")), Set.of("wide.A5", "wide.A6"));
+
+    assertThat(forward.entry("wide.A5").verdict()).isEqualTo(Verdict.HELD);
+    assertThat(forward.entry("wide.A6").verdict()).isEqualTo(Verdict.VIOLATED);
+    assertThat(forward.entry("wide.A6").lines()).contains("x=n3  y=n2  z=n1");
+  }
+
+  @Test
+  void factOfWidePredicateOrFunctionWithWrongNumberOfNamesIsRejected() {
+    assertThatThrownBy(() -> Checker.check(WIDE,
+        trace(WIDE_BOUND, fact(1, "SoldBy", "o1")), Set.of()))
+        .isInstanceOf(CheckInputException.class)
+        .hasMessage("a fact of SoldBy has 1 names, and the model declares 2");
+    assertThatThrownBy(() -> Checker.check(WIDE,
+        trace(WIDE_BOUND, fact(1, "Routed", "o1", "t1", "c1")), Set.of()))
+        .isInstanceOf(CheckInputException.class)
+        .hasMessage("a fact of Routed has 3 names, and the model declares 4");
+    assertThatThrownBy(() -> Checker.check(WIDE,
+        trace(WIDE_BOUND, fact(1, "chargedOn", "o1", "t1", "c1")), Set.of()))
+        .isInstanceOf(CheckInputException.class)
+        .hasMessage("a fact of chargedOn has 3 names, and the model declares 4");
+  }
+
+  @Test
+  void threeArgumentFunctionWithTwoValuesIsRecorderFault() {
+    Report report = Checker.check(WIDE, trace(WIDE_BOUND,
+        fact(1, "chargedOn", "o1", "t1", "c1", "d1"),
+        fact(2, "chargedOn", "o1", "t1", "c1", "d2")), Set.of());
+
+    assertThat(report.violated()).isFalse();
+    assertThat(report.unreliable()).isTrue();
+    assertThat(report.faults()).containsExactly(
+        "function chargedOn has two values for [o1, t1, c1] in world 1: d1 and d2");
   }
 
   private interface Jar {}

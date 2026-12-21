@@ -99,6 +99,12 @@ Description: SPI. The DSL a model class is written in: it builds a signature and
 only formula tree and rejects a model the checker cannot evaluate when the model is built. It reads no file
 and depends on nothing.
 
+A symbol has as many places as its signature declares, and the DSL checks the number and sorts of
+the arguments at compile time.
+
+The ladder of typed widths is its present end: a predicate has up to four places, a definition and a
+function up to three. This is not a rule.
+
 ### Layer: Checking — io.proofware.check
 
 Description: The checker, its report and its command line. A closed leaf: nothing depends on it.
@@ -253,3 +259,6 @@ Scenarios:
 - The self-check's failure policy reads the report in Proofware's build. It adds no exit status and no
   option to the checker.
 - The self-check's judge stage runs without the agent, on the trace of the record stage of the same build.
+- The checker, the trace, Text and Facts treat the places of a symbol as a list and do not depend on
+  their number.
+- A switch over symbols matches Predicate, Definition and Function, never the arity of a symbol.

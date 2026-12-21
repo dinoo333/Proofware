@@ -37,6 +37,18 @@ public final class Dsl {
     return new Pred2<>(id, name, first, second);
   }
 
+  /** Declares a predicate with three arguments. */
+  public static <A, B, C> Pred3<A, B, C> pred(String id, String name, Sort<A> first,
+      Sort<B> second, Sort<C> third) {
+    return new Pred3<>(id, name, first, second, third);
+  }
+
+  /** Declares a predicate with four arguments. */
+  public static <A, B, C, D> Pred4<A, B, C, D> pred(String id, String name, Sort<A> first,
+      Sort<B> second, Sort<C> third, Sort<D> fourth) {
+    return new Pred4<>(id, name, first, second, third, fourth);
+  }
+
   /** Declares a constant. */
   public static <S> Const<S> constant(String id, String name, Sort<S> sort) {
     return new Const<>(id, name, sort);
@@ -54,6 +66,12 @@ public final class Dsl {
     return new Func2<>(id, name, first, second, result);
   }
 
+  /** Declares a function with three arguments. */
+  public static <A, B, C, R> Func3<A, B, C, R> func(String id, String name, Sort<A> first,
+      Sort<B> second, Sort<C> third, Sort<R> result) {
+    return new Func3<>(id, name, first, second, third, result);
+  }
+
   /** Defines a predicate without parameters as equivalent to {@code body}. */
   public static Def0 def(String id, String name, Formula body) {
     return new Def0(id, name, body);
@@ -68,6 +86,12 @@ public final class Dsl {
   public static <A, B> Def2<A, B> def(String id, String name, Var<A> first, Var<B> second,
       Formula body) {
     return new Def2<>(id, name, first, second, body);
+  }
+
+  /** Defines a predicate with three parameters as equivalent to {@code body}. */
+  public static <A, B, C> Def3<A, B, C> def(String id, String name, Var<A> first, Var<B> second,
+      Var<C> third, Formula body) {
+    return new Def3<>(id, name, first, second, third, body);
   }
 
   /** Returns the conjunction of {@code parts}; a conjunct that is a conjunction is flattened. */

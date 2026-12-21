@@ -12,6 +12,10 @@
 - Sealed model tree: `io.proofware.model` holds the only formula and term types (`Formula`, `Atom`,
   `Term` and the declaration records). `Model`, `Text`, `Checker` and `Evaluation` switch over them
   exhaustively, so a new kind of formula does not compile until every switch handles it.
+- One record per width: the DSL has `Pred0` to `Pred4`, `Func1` to `Func3` (`Const` is a function
+  without arguments) and `Def0` to `Def3`. The sealed `permits` of `Predicate`, `Definition` and
+  `Function` list them. `Model`, `Evaluation`, `Worlds`, `Checker`, `Text`, the trace and `Facts`
+  read the places as lists. A new width needs only a record, a permit and a `Dsl` overload.
 - Null-tolerant parts: the DSL records copy their lists with `Parts`, which keeps a null element.
   `Model.of` then reports "has a null part" instead of a `NullPointerException` thrown inside
   `model()`.
@@ -57,6 +61,12 @@
   - `Printed` is attributed to the world current on the thread, which is the last check. A test
     that prints an earlier report after a later check would attribute it wrongly. None does.
 
+- The report of a violation lists only the facts an axiom reads directly. It omits those read through
+  the body of a definition, because `Checker.sites` skips definitions. This is the behaviour for
+  every definition. Status: accepted.
+- Known limits, not covered by tests: a definition head that repeats a letter, an atom over a
+  function that has no value, and `State` outside the first place. Status: accepted.
+
 ## 4 Release notes
 
 - 2026-12-17 / Code agent: Models are Java. `io.proofware.model` (DSL and `Model`) replaces
@@ -70,6 +80,20 @@
   `Checker.check` and `Report.entries`, `entry`, `worlds`, `faults`, `violated`, `unreliable` and
   `text` are package-private. `SelfCheckPolicy` and `VerificationRunAcceptanceTest` run `Main.run`
   and read its text output and machine report; `SelfCheckPolicy.judge` takes a model class name.
+- 2026-12-20 / Code agent: `Pred3`, `Pred4`, `Def3` and `Func3` are added, with their `Dsl`
+  overloads and permits. New tests: `DslTest#widerSymbolsListTheirSortsAndParametersInOrder`,
+  `#widerSymbolsBuildAtomsAndTermsWithArgumentsInOrder`, `#textRendersThreePlaceAtomAndThreeArgumentTerm`;
+  `ModelTest#wideSymbolsHaveOneFactNamePerPlaceMinusTheStateOfFluent`,
+  `#wideSymbolAppliedToWrongArgumentsIsRejected`, `#nullInTheLastNewPlaceOfWideSymbolIsRejected`,
+  `#threeParameterDefinitionPassesTheScopeCheck`; `CheckerTest#threePlaceFluentVerdictDependsOnItsThirdPlace`,
+  `#fourPlacePredicateVerdictDependsOnItsFourthPlace`,
+  `#threeArgumentFunctionGivesItsValueFromItsThreeArguments`,
+  `#missingThreeArgumentFunctionValueMakesEqAndNeFalse`,
+  `#threeParameterDefinitionIsReplacedByItsBodyInOrder`,
+  `#factOfWidePredicateOrFunctionWithWrongNumberOfNamesIsRejected`,
+  `#threeArgumentFunctionWithTwoValuesIsRecorderFault`. The self-check records the new `CheckerTest`
+  cases and still judges 16 HELD. A test method name must avoid consecutive capital letters
+  (checkstyle `AbbreviationAsWordInName`).
 
 ## 5 AI Invariants: correctness, precision, testability
 
