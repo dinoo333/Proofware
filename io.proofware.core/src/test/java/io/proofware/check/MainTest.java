@@ -1,13 +1,17 @@
 package io.proofware.check;
 
+import static io.proofware.model.Dsl.NAT;
 import static io.proofware.model.Dsl.STATE;
 import static io.proofware.model.Dsl.axiom;
+import static io.proofware.model.Dsl.lt;
 import static io.proofware.model.Dsl.pred;
 import static io.proofware.model.Dsl.sort;
+import static io.proofware.model.Dsl.succ;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.proofware.model.Model;
+import io.proofware.model.Nat;
 import io.proofware.model.Pred2;
 import io.proofware.model.Sort;
 import io.proofware.model.State;
@@ -27,6 +31,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,6 +64,21 @@ class MainTest {
       Var<Order> o = order.var("o");
       return Model.of(List.of(order, paid, shipped), List.of(axiom("shop.A1").forAll(s, o)
           .holds(shipped.of(s, o).implies(paid.of(s, o))).gloss("Only a paid order is shipped.")));
+    }
+  }
+
+  /** A model class with a number: every size is before its successor. */
+  public static final class NumberModel {
+    private NumberModel() {}
+
+    /** Returns the model. */
+    public static Model model() {
+      Sort<Order> order = sort("num.V1", "Order");
+      Pred2<Order, Nat> size = pred("num.V2", "Size", order, NAT);
+      Var<Order> o = order.var("o");
+      Var<Nat> n = NAT.var("n");
+      return Model.of(List.of(order, size), List.of(axiom("num.A1").forAll(o, n)
+          .holds(size.of(o, n).implies(lt(n, succ(n)))).gloss("A size is before its successor.")));
     }
   }
 
@@ -143,6 +163,17 @@ class MainTest {
     }
   }
 
+  private void writeTheNumberTrace(TraceRecord... records) throws IOException {
+    try (TraceWriter writer = new TraceWriter(trace)) {
+      writer.write(new TraceRecord.Bound(List.of("Size")));
+      writer.write(new TraceRecord.WorldOpened(1, "NumberTest#sizes"));
+      for (TraceRecord record : records) {
+        writer.write(record);
+      }
+      writer.write(new TraceRecord.End(0, 0));
+    }
+  }
+
   private int run(String... arguments) {
     return runIn(directory.resolve("base"), arguments);
   }
@@ -187,6 +218,8 @@ class MainTest {
     report.faults().forEach(fault -> rows.add(List.of("recorder fault", fault)));
     report.bound().forEach(symbol -> rows.add(List.of("bound symbol", symbol)));
     report.neverTrue().forEach(symbol -> rows.add(List.of("bound symbol never true", symbol)));
+    new TreeMap<>(report.segments()).forEach((world, top) -> rows.add(
+        List.of("segment", Integer.toString(world), "numbers 0.." + top + " in this world")));
     for (Verdict verdict : Verdict.values()) {
       long count = report.entries().stream().filter(entry -> entry.verdict() == verdict).count();
       rows.add(List.of("verdict count", verdict.label(), Long.toString(count)));
@@ -622,5 +655,59 @@ class MainTest {
     assertThatThrownBy(() -> MachineReport.write(directory.resolve("a\nb"), CLOCK, 5, ROWS))
         .isInstanceOf(IOException.class).hasMessageContaining("its path holds a line break");
     assertThat(directory.resolve("a\nb")).doesNotExist();
+  }
+
+  @Test
+  void reportNamesTheSegmentOfEachWorldAndTheMachineReportHoldsIt() throws IOException {
+    writeTheNumberTrace(new TraceRecord.Fact(1, 1, "Size", List.of("o1", "7"), SITE));
+
+    int status = run(NumberModel.class.getName(), trace.toString());
+
+    assertThat(status).isEqualTo(Main.NO_VIOLATION);
+    assertThat(printed(out).lines()).contains("world 1: numbers 0..8 in this world");
+    assertThat(printed(out)).contains("num.A1  HELD           premise true in 1 of 1 worlds\n");
+    assertThat(lastReport(1)).contains(
+        List.of("segment", "1", "numbers 0..8 in this world"));
+  }
+
+  @Test
+  void modelWithNoNumericSortPrintsNoSegmentLineAndWritesNoSegmentRow() throws IOException {
+    writeTheTrace(new TraceRecord.Fact(1, 1, "Paid", List.of("o1"), SITE),
+        new TraceRecord.End(0, 0));
+
+    int status = run(SHOP, trace.toString());
+
+    assertThat(status).isEqualTo(Main.NO_VIOLATION);
+    assertThat(printed(out)).doesNotContain("numbers 0..");
+    assertThat(lastReport(1)).noneMatch(row -> row.get(0).equals("segment"));
+  }
+
+  @Test
+  void numberAboveTheCapGivesExitStatusTwoAndNoVerdict() throws IOException {
+    writeTheNumberTrace(new TraceRecord.Fact(1, 1, "Size", List.of("o1", "1000"), SITE));
+
+    int status = run(NumberModel.class.getName(), trace.toString());
+
+    assertThat(status).isEqualTo(Main.UNREADABLE).isEqualTo(2);
+    String cause = "proofware: world 1 needs the number 1001, which is above the cap of 1000";
+    assertThat(printed(err)).startsWith(cause + System.lineSeparator());
+    assertThat(printed(out)).isEmpty();
+    assertThat(lastReport(1)).containsExactly(List.of("exit status", "2"),
+        List.of("cause", cause));
+  }
+
+  @Test
+  void nameThatIsNotNaturalGivesExitStatusTwoAndNoVerdict() throws IOException {
+    writeTheNumberTrace(new TraceRecord.Fact(1, 1, "Size", List.of("o1", "-3"), SITE));
+
+    int status = run(NumberModel.class.getName(), trace.toString());
+
+    assertThat(status).isEqualTo(Main.UNREADABLE);
+    String cause = "proofware: the trace holds \"-3\" in place 2 of the fact of Size, "
+        + "which is not a natural number in decimal form";
+    assertThat(printed(err)).startsWith(cause + System.lineSeparator());
+    assertThat(printed(out)).isEmpty();
+    assertThat(lastReport(1)).containsExactly(List.of("exit status", "2"),
+        List.of("cause", cause));
   }
 }

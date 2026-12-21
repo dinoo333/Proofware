@@ -23,6 +23,8 @@ final class Text {
       case null -> "null";
       case Var<?> variable -> variable.letter();
       case Const<?> constant -> constant.name();
+      case Numeral numeral -> Long.toString(numeral.value());
+      case Successor successor -> "succ(" + of(successor.of()) + ")";
       case AppliedFunction<?> applied -> (applied.function() == null
           ? "null" : applied.function().name()) + "(" + terms(applied.arguments()) + ")";
     };

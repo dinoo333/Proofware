@@ -5,7 +5,8 @@ package io.proofware.model;
  *
  * @param <S> the marker type of its sort
  */
-public sealed interface Term<S> permits Var, Const, AppliedFunction {
+public sealed interface Term<S> permits Var, Const, AppliedFunction, Numeral,
+    Successor {
 
   /** Returns the sort of the term. */
   Sort<?> sort();

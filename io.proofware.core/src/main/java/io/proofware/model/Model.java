@@ -14,7 +14,8 @@ import java.util.Set;
  * A model: the signature a model class declares and its identified axioms.
  *
  * <p>A model is built only by {@link #of}, which rejects a model the checker could not evaluate.
- * The built-in sort {@link Dsl#STATE} belongs to every model.
+ * The built-in sort {@link Dsl#STATE} belongs to every model. The built-in sort {@link Dsl#NAT}
+ * belongs to a model that uses it, and no model may declare a sort of that name.
  */
 public final class Model {
   private final List<Axiom> axioms;
@@ -23,6 +24,8 @@ public final class Model {
   private final Set<String> ids = new HashSet<>();
   private final Set<String> sortNames = new HashSet<>();
   private final Set<Definition> checkedDefinitions = new HashSet<>();
+  private long largestNumeral;
+  private int deepestSuccessor;
 
   private Model(List<? extends Declaration> declarations, List<Axiom> axioms) {
     sorts.add(Dsl.STATE.name());
@@ -46,6 +49,71 @@ public final class Model {
       new Scope("axiom " + axiom.id()).axiom(axiom);
     }
     this.axioms = List.copyOf(axioms);
+    for (Axiom axiom : this.axioms) {
+      deepestSuccessor = Math.max(deepestSuccessor, reach(axiom.formula(), Map.of()));
+    }
+    for (Symbol symbol : symbols.values()) {
+      if (symbol instanceof Definition definition) {
+        deepestSuccessor = Math.max(deepestSuccessor, reach(definition.body(), Map.of()));
+      }
+    }
+  }
+
+  /**
+   * The deepest nesting of successors that evaluating {@code formula} can build. {@code depths}
+   * gives the nesting of the term each definition parameter stands for. A definition applied to a
+   * term is expanded with its parameters at the nesting of its arguments. A definition holds only
+   * definitions built before it, so the expansion ends.
+   */
+  private static int reach(Formula formula, Map<String, Integer> depths) {
+    return switch (formula) {
+      case Atom atom -> {
+        int deepest = 0;
+        List<Integer> arguments = new ArrayList<>();
+        for (Term<?> argument : atom.arguments()) {
+          int depth = nesting(argument, depths);
+          arguments.add(depth);
+          deepest = Math.max(deepest, depth);
+        }
+        if (atom.predicate() instanceof Definition definition) {
+          Map<String, Integer> inner = new HashMap<>();
+          for (int i = 0; i < arguments.size(); i++) {
+            inner.put(definition.parameters().get(i).letter(), arguments.get(i));
+          }
+          deepest = Math.max(deepest, reach(definition.body(), inner));
+        }
+        yield deepest;
+      }
+      case Formula.Comparison comparison -> Math.max(nesting(comparison.left(), depths),
+          nesting(comparison.right(), depths));
+      case Formula.Not not -> reach(not.body(), depths);
+      case Formula.And and -> reachAll(and.parts(), depths);
+      case Formula.Or or -> reachAll(or.parts(), depths);
+      case Formula.Implies implies -> Math.max(reach(implies.premise(), depths),
+          reach(implies.conclusion(), depths));
+      case Formula.Iff iff -> Math.max(reach(iff.left(), depths), reach(iff.right(), depths));
+      case Formula.Quantified quantified -> {
+        Map<String, Integer> inner = new HashMap<>(depths);
+        quantified.variables().forEach(variable -> inner.remove(variable.letter()));
+        yield reach(quantified.body(), inner);
+      }
+    };
+  }
+
+  private static int reachAll(List<Formula> parts, Map<String, Integer> depths) {
+    return parts.stream().mapToInt(part -> reach(part, depths)).max().orElse(0);
+  }
+
+  /** The deepest nesting of successors on a path through {@code term}. */
+  private static int nesting(Term<?> term, Map<String, Integer> depths) {
+    return switch (term) {
+      case Successor successor -> 1 + nesting(successor.of(), depths);
+      case AppliedFunction<?> applied -> applied.arguments().stream()
+          .mapToInt(argument -> nesting(argument, depths)).max().orElse(0);
+      case Var<?> variable -> depths.getOrDefault(variable.letter(), 0);
+      case Const<?> constant -> 0;
+      case Numeral numeral -> 0;
+    };
   }
 
   /**
@@ -75,7 +143,8 @@ public final class Model {
     }
     switch (declaration) {
       case Sort<?> sort -> {
-        if (sort.name().equals(Dsl.STATE.name()) || !sortNames.add(sort.name())) {
+        if (sort.name().equals(Dsl.STATE.name()) || sort.name().equals(Dsl.NAT.name())
+            || !sortNames.add(sort.name())) {
           throw new ModelException("two sorts are named " + sort.name());
         }
         sorts.add(sort.name());
@@ -123,6 +192,10 @@ public final class Model {
       if (sort == null || sort.name() == null) {
         throw new ModelException(where + " has a null part");
       }
+      if (sort.name().equals(Dsl.NAT.name()) && !sort.equals(Dsl.NAT)) {
+        throw new ModelException(where + " uses a sort named " + sort.name()
+            + ", which is the built-in sort");
+      }
       sorts.add(sort.name());
     }
   }
@@ -147,6 +220,43 @@ public final class Model {
   /** Returns true when {@code name} is the built-in sort or a sort the model declares or uses. */
   public boolean hasSort(String name) {
     return sorts.contains(name);
+  }
+
+  /** Returns true when the model uses {@link Dsl#NAT}: a place, a variable, a numeral or more. */
+  public boolean usesNat() {
+    return sorts.contains(Dsl.NAT.name());
+  }
+
+  /** Returns the largest numeral the model writes; 0 when it writes none. */
+  public long largestNumeral() {
+    return largestNumeral;
+  }
+
+  /**
+   * Returns the deepest nesting of {@code succ} that evaluation can build; 0 when the model
+   * writes none. The nesting of {@code succ(f(succ(x)))} is 2. A definition applied to a term is
+   * expanded: with {@code Step(n, k)} defined as {@code k = succ(n)}, the application
+   * {@code Step(succ(m), k)} nests 2.
+   */
+  public int deepestSuccessor() {
+    return deepestSuccessor;
+  }
+
+  /**
+   * Returns the sort of each name a fact of {@code name} carries, in order, or null when it is not
+   * declared. A fluent leaves its state out. A function adds the sort of its value.
+   */
+  public List<Sort<?>> factSorts(String name) {
+    return switch (symbols.get(name)) {
+      case null -> null;
+      case Predicate predicate -> predicate.fluent()
+          ? predicate.sorts().subList(1, predicate.sorts().size()) : predicate.sorts();
+      case Function function -> {
+        List<Sort<?>> out = new ArrayList<>(function.arguments());
+        out.add(function.result());
+        yield out;
+      }
+    };
   }
 
   /**
@@ -202,6 +312,8 @@ public final class Model {
     switch (term) {
       case Var<?> variable -> {}
       case Const<?> constant -> out.add(constant.name());
+      case Numeral numeral -> {}
+      case Successor successor -> collect(successor.of(), out);
       case AppliedFunction<?> applied -> {
         out.add(applied.function().name());
         applied.arguments().forEach(argument -> collect(argument, out));
@@ -251,7 +363,7 @@ public final class Model {
           Sort<?> left = term(comparison.left(), bound);
           Sort<?> right = term(comparison.right(), bound);
           if (!left.equals(right) || (comparison.operator() == Formula.Operator.LT
-              && !left.equals(Dsl.STATE))) {
+              && !left.equals(Dsl.STATE) && !left.equals(Dsl.NAT))) {
             throw new ModelException(where + " compares " + left.name() + " "
                 + comparison.operator().symbol() + " " + right.name());
           }
@@ -325,6 +437,19 @@ public final class Model {
           used(constant, where);
           return constant.sort();
         }
+        case Numeral numeral -> {
+          sorts.add(Dsl.NAT.name());
+          largestNumeral = Math.max(largestNumeral, numeral.value());
+          return Dsl.NAT;
+        }
+        case Successor successor -> {
+          Sort<?> inner = term(successor.of(), bound);
+          if (!inner.equals(Dsl.NAT)) {
+            throw new ModelException(where + " takes the successor of a " + inner.name()
+                + ", not of a " + Dsl.NAT.name());
+          }
+          return Dsl.NAT;
+        }
         case AppliedFunction<?> applied -> {
           used(applied.function(), where);
           arguments(applied.function().name(), applied.function().arguments(),
@@ -339,6 +464,13 @@ public final class Model {
       if (variable == null || variable.letter() == null || variable.sort() == null
           || variable.sort().name() == null) {
         throw nullPart();
+      }
+      if (variable.sort().name().equals(Dsl.NAT.name())) {
+        if (!variable.sort().equals(Dsl.NAT)) {
+          throw new ModelException(where + " uses a sort named " + Dsl.NAT.name()
+              + ", which is the built-in sort");
+        }
+        sorts.add(Dsl.NAT.name());
       }
       Sort<?> known = letters.putIfAbsent(variable.letter(), variable.sort());
       if (known != null && !known.equals(variable.sort())) {

@@ -1,12 +1,16 @@
 package io.proofware.model;
 
+import static io.proofware.model.Dsl.NAT;
 import static io.proofware.model.Dsl.STATE;
 import static io.proofware.model.Dsl.axiom;
 import static io.proofware.model.Dsl.def;
 import static io.proofware.model.Dsl.exists;
 import static io.proofware.model.Dsl.func;
+import static io.proofware.model.Dsl.lt;
+import static io.proofware.model.Dsl.num;
 import static io.proofware.model.Dsl.pred;
 import static io.proofware.model.Dsl.sort;
+import static io.proofware.model.Dsl.succ;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -35,6 +39,8 @@ class ModelTest {
       pred("t.V8", "Routed", ORDER, TILL, CLERK, DAY);
   private static final Func3<Order, Till, Clerk, Day> CHARGED_ON =
       func("t.V10", "chargedOn", ORDER, TILL, CLERK, DAY);
+  private static final Pred2<Order, Nat> RANK = pred("t.V12", "Rank", ORDER, NAT);
+  private static final Var<Nat> N = NAT.var("n");
   private static final Var<State> S = STATE.var("s");
   private static final Var<Order> O = ORDER.var("o");
   private static final Var<Till> T = TILL.var("t");
@@ -246,5 +252,159 @@ class ModelTest {
         List.of()))
         .isInstanceOf(ModelException.class)
         .hasMessage("variable d is not bound by a quantifier in definition Leaking");
+  }
+
+  @Test
+  void orderIsLegalOnStatesAndOnNumbers() {
+    Model states = Model.of(List.of(),
+        List.of(axiomOf("t.A1", lt(S, S), S)));
+    Model numbers = Model.of(List.of(),
+        List.of(axiomOf("t.A1", lt(N, succ(N)), N)));
+
+    assertThat(states.axioms()).hasSize(1);
+    assertThat(numbers.axioms()).hasSize(1);
+  }
+
+  @Test
+  void orderOnAnyOtherSortIsRejected() {
+    Formula before = new Formula.Comparison(Formula.Operator.LT, O, O);
+    Formula equal = new Formula.Comparison(Formula.Operator.EQ, O, O);
+
+    assertThatThrownBy(() -> Model.of(List.of(ORDER),
+        List.of(axiomOf("t.A1", before, O))))
+        .isInstanceOf(ModelException.class)
+        .hasMessage("axiom t.A1 compares Order < Order");
+    assertThat(Model.of(List.of(ORDER), List.of(axiomOf("t.A1", equal, O))).axioms()).hasSize(1);
+  }
+
+  @Test
+  void numberAndStateAreNeverCompared() {
+    Formula stateAgainstNumber = new Formula.Comparison(Formula.Operator.LT, S, N);
+    Formula numberAgainstState = new Formula.Comparison(Formula.Operator.EQ, N, S);
+    Formula numeralAgainstState = new Formula.Comparison(Formula.Operator.NE, num(0), S);
+
+    assertThatThrownBy(() -> Model.of(List.of(),
+        List.of(axiomOf("t.A1", stateAgainstNumber, S, N))))
+        .isInstanceOf(ModelException.class).hasMessage("axiom t.A1 compares State < Nat");
+    assertThatThrownBy(() -> Model.of(List.of(),
+        List.of(axiomOf("t.A1", numberAgainstState, S, N))))
+        .isInstanceOf(ModelException.class).hasMessage("axiom t.A1 compares Nat = State");
+    assertThatThrownBy(() -> Model.of(List.of(),
+        List.of(axiomOf("t.A1", numeralAgainstState, S))))
+        .isInstanceOf(ModelException.class).hasMessage("axiom t.A1 compares Nat ≠ State");
+  }
+
+  @Test
+  void numeralOrSuccessorInPlaceOfAnotherSortIsRejected() {
+    Formula numeral = new AppliedPredicate(PAID, List.of(S, new Numeral(1)));
+    Formula successor = new AppliedPredicate(PAID, List.of(S, succ(N)));
+
+    assertThatThrownBy(() -> Model.of(List.of(ORDER, PAID),
+        List.of(axiomOf("t.A1", numeral, S))))
+        .isInstanceOf(ModelException.class)
+        .hasMessage("axiom t.A1: argument 2 of Paid is a Nat, not a Order");
+    assertThatThrownBy(() -> Model.of(List.of(ORDER, PAID),
+        List.of(axiomOf("t.A1", successor, S, N))))
+        .isInstanceOf(ModelException.class)
+        .hasMessage("axiom t.A1: argument 2 of Paid is a Nat, not a Order");
+  }
+
+  @Test
+  void successorOfAnotherSortIsRejected() {
+    @SuppressWarnings("unchecked")
+    Term<Nat> ofState = new Successor((Term<Nat>) (Term<?>) S);
+
+    assertThatThrownBy(() -> Model.of(List.of(),
+        List.of(axiomOf("t.A1", ofState.eq(num(1)), S))))
+        .isInstanceOf(ModelException.class)
+        .hasMessage("axiom t.A1 takes the successor of a State, not of a Nat");
+    assertThatThrownBy(() -> Model.of(List.of(),
+        List.of(axiomOf("t.A1", new Successor(null).eq(num(1))))))
+        .isInstanceOf(ModelException.class).hasMessage("axiom t.A1 has a null part");
+  }
+
+  @Test
+  void modelMayNotDeclareTheNumericSort() {
+    Sort<Order> mine = sort("t.V20", "Nat");
+
+    assertThatThrownBy(() -> Model.of(List.of(mine), List.of()))
+        .isInstanceOf(ModelException.class).hasMessage("two sorts are named Nat");
+    assertThatThrownBy(() -> Model.of(List.of(NAT), List.of()))
+        .isInstanceOf(ModelException.class).hasMessage("two sorts are named Nat");
+    assertThatThrownBy(() -> Model.of(List.of(pred("t.V21", "Mine", mine)), List.of()))
+        .isInstanceOf(ModelException.class)
+        .hasMessage("symbol Mine uses a sort named Nat, which is the built-in sort");
+    assertThatThrownBy(() -> Model.of(List.of(),
+        List.of(axiomOf("t.A1", mine.var("m").eq(mine.var("m")), mine.var("m")))))
+        .isInstanceOf(ModelException.class)
+        .hasMessage("axiom t.A1 uses a sort named Nat, which is the built-in sort");
+  }
+
+  @Test
+  void numericSortIsUsedByPlaceVariableOrNumeral() {
+    Model place = Model.of(List.of(ORDER, RANK), List.of());
+    Model variable = Model.of(List.of(), List.of(axiomOf("t.A1", N.eq(N), N)));
+    Model numeral = Model.of(List.of(), List.of(axiomOf("t.A1", num(1).eq(num(1)))));
+    Model none = Model.of(List.of(ORDER, PAID), List.of());
+
+    assertThat(place.usesNat()).isTrue();
+    assertThat(variable.usesNat()).isTrue();
+    assertThat(numeral.usesNat()).isTrue();
+    assertThat(none.usesNat()).isFalse();
+    assertThat(none.hasSort("Nat")).isFalse();
+    assertThat(place.hasSort("Nat")).isTrue();
+  }
+
+  @Test
+  void modelReportsItsLargestNumeralAndDeepestSuccessor() {
+    Func1<Order, Nat> sizeOf = func("t.V22", "sizeOf", ORDER, NAT);
+    Func1<Nat, Nat> next = func("t.V23", "next", NAT, NAT);
+    Model model = Model.of(List.of(ORDER, sizeOf, next),
+        List.of(axiomOf("t.A1", succ(N).eq(num(7)), N),
+            axiomOf("t.A4", succ(succ(next.of(succ(succ(N))))).eq(num(0)), N),
+            axiomOf("t.A2", succ(succ(succ(sizeOf.of(O)))).eq(num(4)), O),
+            axiomOf("t.A3", succ(sizeOf.of(O)).eq(succ(succ(num(1)))), O)));
+
+    assertThat(model.largestNumeral()).isEqualTo(7);
+    assertThat(model.deepestSuccessor()).isEqualTo(4);
+  }
+
+  @Test
+  void definitionBodiesCountTowardNestingWhenApplied() {
+    Var<Nat> k = NAT.var("k");
+    Def2<Nat, Nat> step = def("t.V30", "Step", N, k, k.eq(succ(N)));
+    Def2<Nat, Nat> twice = def("t.V31", "Twice", N, k, step.of(succ(N), k));
+    Def2<Nat, Nat> plain = def("t.V32", "Plain", N, k, k.eq(N));
+    Model alone = Model.of(List.of(step), List.of());
+    Model applied = Model.of(List.of(step),
+        List.of(axiomOf("t.A1", step.of(succ(N), k), N, k)));
+    Model viaOther = Model.of(List.of(step, twice),
+        List.of(axiomOf("t.A1", twice.of(succ(N), k), N, k)));
+    Model withoutSucc = Model.of(List.of(plain),
+        List.of(axiomOf("t.A1", plain.of(succ(N), k), N, k)));
+
+    assertThat(alone.deepestSuccessor()).isEqualTo(1);
+    assertThat(applied.deepestSuccessor()).isEqualTo(2);
+    assertThat(viaOther.deepestSuccessor()).isEqualTo(3);
+    assertThat(withoutSucc.deepestSuccessor()).isEqualTo(1);
+  }
+
+  @Test
+  void modelWithoutNumbersHasNoNumeralAndNoSuccessor() {
+    Model model = Model.of(List.of(ORDER, PAID), List.of(axiomOf("t.A1", PAID.of(S, O), S, O)));
+
+    assertThat(model.largestNumeral()).isZero();
+    assertThat(model.deepestSuccessor()).isZero();
+  }
+
+  @Test
+  void placeOfTheNumericSortNeverMakesPredicateFluent() {
+    Model model = Model.of(List.of(ORDER, RANK, PAID), List.of());
+
+    assertThat(RANK.fluent()).isFalse();
+    assertThat(model.factSize("Rank")).isEqualTo(2);
+    assertThat(model.factSorts("Rank")).containsExactly(ORDER, NAT);
+    assertThat(model.factSorts("Paid")).containsExactly(ORDER);
+    assertThat(model.factSorts("Lost")).isNull();
   }
 }

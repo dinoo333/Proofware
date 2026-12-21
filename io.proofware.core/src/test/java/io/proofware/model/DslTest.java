@@ -1,5 +1,6 @@
 package io.proofware.model;
 
+import static io.proofware.model.Dsl.NAT;
 import static io.proofware.model.Dsl.STATE;
 import static io.proofware.model.Dsl.and;
 import static io.proofware.model.Dsl.axiom;
@@ -9,10 +10,13 @@ import static io.proofware.model.Dsl.exists;
 import static io.proofware.model.Dsl.func;
 import static io.proofware.model.Dsl.lt;
 import static io.proofware.model.Dsl.not;
+import static io.proofware.model.Dsl.num;
 import static io.proofware.model.Dsl.or;
 import static io.proofware.model.Dsl.pred;
 import static io.proofware.model.Dsl.sort;
+import static io.proofware.model.Dsl.succ;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -46,6 +50,8 @@ class DslTest {
   private static final Var<State> S2 = STATE.var("s2");
   private static final Var<Ticket> K = TICKET.var("k");
   private static final Var<Seat> T = SEAT.var("t");
+  private static final Var<Nat> N = NAT.var("n");
+  private static final Pred2<Seat, Nat> RANKED = pred("t.V14", "Ranked", SEAT, NAT);
   private static final Def3<State, Seat, Guest> HELD_FOR =
       def("t.V13", "HeldFor", S, T, G, SOLD.of(S, T, G));
 
@@ -134,5 +140,53 @@ class DslTest {
     assertThat(formula.text())
         .isEqualTo("Sold(s,t,g) ∧ Placed(t,g,k,h) → ticketFor(t,g,h) = k");
     assertThat(HELD_FOR.of(S, T, G).text()).isEqualTo("HeldFor(s,t,g)");
+  }
+
+  @Test
+  void numericSortIsBuiltInAndDistinctFromState() {
+    assertThat(NAT).isEqualTo(new Sort<Nat>("Nat", "Nat")).isNotEqualTo(STATE);
+    assertThat(NAT.var("n")).isEqualTo(N);
+    assertThat(RANKED.fluent()).isFalse();
+    assertThat(RANKED.sorts()).containsExactly(SEAT, NAT);
+  }
+
+  @Test
+  void numeralAndSuccessorAreTermsOfTheNumericSort() {
+    Term<Nat> three = num(3);
+    Term<Nat> next = succ(N);
+
+    assertThat(three).isEqualTo(new Numeral(3));
+    assertThat(next).isEqualTo(new Successor(N));
+    assertThat(three.sort()).isEqualTo(NAT);
+    assertThat(next.sort()).isEqualTo(NAT);
+    assertThat(num(0)).isEqualTo(num(0)).isNotEqualTo(num(1));
+    assertThatThrownBy(() -> num(-1)).isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("a numeral is a natural number, not -1");
+  }
+
+  @Test
+  void orderOnNumbersBuildsTheSameComparisonAsOrderOnStates() {
+    Formula before = lt(N, succ(N));
+
+    assertThat(before).isEqualTo(new Formula.Comparison(Formula.Operator.LT, N, succ(N)));
+    assertThat(succ(N).eq(num(3))).isEqualTo(
+        new Formula.Comparison(Formula.Operator.EQ, succ(N), num(3)));
+    assertThat(succ(N).ne(num(0))).isEqualTo(
+        new Formula.Comparison(Formula.Operator.NE, succ(N), num(0)));
+  }
+
+  @Test
+  void textRendersNumeralsAndSuccessorsInsideEveryOperator() {
+    Term<Nat> twice = succ(succ(N));
+
+    assertThat(num(12).text()).isEqualTo("12");
+    assertThat(twice.text()).isEqualTo("succ(succ(n))");
+    assertThat(lt(N, twice).text()).isEqualTo("n < succ(succ(n))");
+    assertThat(twice.eq(num(2)).text()).isEqualTo("succ(succ(n)) = 2");
+    assertThat(twice.ne(num(0)).text()).isEqualTo("succ(succ(n)) ≠ 0");
+    assertThat(not(lt(num(1), twice)).text()).isEqualTo("¬(1 < succ(succ(n)))");
+    assertThat(RANKED.of(T, succ(num(1))).text()).isEqualTo("Ranked(t,succ(1))");
+    assertThat(lt(N, num(1)).or(N.eq(num(1))).and(lt(N, twice)).text())
+        .isEqualTo("(n < 1 ∨ n = 1) ∧ n < succ(succ(n))");
   }
 }

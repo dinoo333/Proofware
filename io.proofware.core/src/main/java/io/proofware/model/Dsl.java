@@ -15,6 +15,12 @@ public final class Dsl {
   /** The built-in sort of the moments of a world. A predicate that starts with it is a fluent. */
   public static final Sort<State> STATE = new Sort<>("State", "State");
 
+  /**
+   * The built-in sort of the natural numbers 0, 1, 2, ... It is distinct from {@link #STATE}, and a
+   * place of this sort never makes a predicate a fluent.
+   */
+  public static final Sort<Nat> NAT = new Sort<>("Nat", "Nat");
+
   private Dsl() {}
 
   /** Declares a sort. */
@@ -135,9 +141,22 @@ public final class Dsl {
     return new Formula.Quantified(true, Parts.of(variable), body);
   }
 
-  /** Returns the formula that says state {@code earlier} comes before state {@code later}. */
-  public static Formula lt(Term<State> earlier, Term<State> later) {
+  /**
+   * Returns the formula that says {@code earlier} comes before {@code later}: two states, or two
+   * numbers. A model has no other order: it writes {@code lt} or {@code eq}.
+   */
+  public static <S extends Ordered> Formula lt(Term<S> earlier, Term<S> later) {
     return new Formula.Comparison(Formula.Operator.LT, earlier, later);
+  }
+
+  /** Returns the numeral of the natural number {@code value}. */
+  public static Term<Nat> num(long value) {
+    return new Numeral(value);
+  }
+
+  /** Returns the successor of {@code number}. */
+  public static Term<Nat> succ(Term<Nat> number) {
+    return new Successor(number);
   }
 
   /** Starts an axiom with its axiom identifier. */

@@ -27,5 +27,5 @@ so):
 
 ### End with:
 “Refresh complete; governance loaded.”
-State invariants for high level process and then for each agent and skill. State that you will follow the processes and rules as stated in the documentation, and that you will delegate to agents and skills as defined, without deviation.
+Then list the invariants that bind the next step: the workflow path, the commit gates and who owns what.
 

@@ -2,6 +2,7 @@ package io.proofware.check;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 
 /**
@@ -20,6 +21,7 @@ public final class Report {
   private final List<String> faults;
   private final List<String> bound;
   private final List<String> neverTrue;
+  private final Map<Integer, Long> segments;
 
   /**
    * The result for one axiom.
@@ -31,7 +33,8 @@ public final class Report {
    */
   public record Entry(String id, Verdict verdict, List<String> lines) {}
 
-  Report(List<Entry> entries, Worlds trace, List<String> neverTrue) {
+  Report(List<Entry> entries, Worlds trace, List<String> neverTrue,
+      Map<Integer, Long> segments) {
     this.entries = List.copyOf(entries);
     this.worlds = trace.all().size();
     this.dropped = trace.dropped();
@@ -40,6 +43,7 @@ public final class Report {
     this.faults = List.copyOf(trace.faults());
     this.bound = trace.bound();
     this.neverTrue = List.copyOf(neverTrue);
+    this.segments = Map.copyOf(segments);
   }
 
   /** Returns the entries, in the order of the axioms of the model. */
@@ -87,6 +91,14 @@ public final class Report {
     return bound;
   }
 
+  /**
+   * Returns the top B of the numbers 0..B of each world, by world number; empty when the model has
+   * no numeric sort.
+   */
+  Map<Integer, Long> segments() {
+    return segments;
+  }
+
   /** Returns the number of entries with {@code verdict}. */
   long count(Verdict verdict) {
     return entries.stream().filter(entry -> entry.verdict() == verdict).count();
@@ -124,6 +136,8 @@ public final class Report {
     lines.add("bound symbols: " + String.join(", ", bound));
     lines.add("bound symbols never true in any world: "
         + (neverTrue.isEmpty() ? "none" : String.join(", ", neverTrue)));
+    segments.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(segment ->
+        lines.add(segmentText(segment.getKey(), segment.getValue())));
     List<String> counts = new ArrayList<>();
     for (Verdict verdict : Verdict.values()) {
       counts.add(count(verdict) + " " + verdict.label());
@@ -143,6 +157,16 @@ public final class Report {
     entries.stream().filter(entry -> entry.verdict() == Verdict.NOT_BOUND)
         .forEach(entry -> print(entry, idWidth, lines));
     return String.join("\n", lines).stripTrailing() + "\n";
+  }
+
+  /** The segment of one world as a report line: "world 2: numbers 0..7 in this world". */
+  static String segmentText(int world, long top) {
+    return "world " + world + ": " + numbers(top);
+  }
+
+  /** The segment as words: never "all natural numbers". */
+  static String numbers(long top) {
+    return "numbers 0.." + top + " in this world";
   }
 
   private static void print(Entry entry, int idWidth, List<String> out) {

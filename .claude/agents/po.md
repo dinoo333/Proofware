@@ -25,7 +25,7 @@ same as any other axis.
 
 ---
 
-## BLOCKING REQUIREMENT: Context Maturity Verification
+## Context Maturity: state assumptions first
 Before drafting or revising a business use case:
 1) State assumptions about:
     - the business goal and its motivating problem

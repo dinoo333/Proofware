@@ -7,6 +7,8 @@ import io.proofware.model.Const;
 import io.proofware.model.Definition;
 import io.proofware.model.Formula;
 import io.proofware.model.Model;
+import io.proofware.model.Numeral;
+import io.proofware.model.Successor;
 import io.proofware.model.Term;
 import io.proofware.model.Var;
 import io.proofware.trace.TraceRecord;
@@ -27,10 +29,10 @@ public final class Checker {
   private final Worlds trace;
   private final List<Evaluation> evaluations = new ArrayList<>();
 
-  private Checker(Model model, Worlds trace) {
+  private Checker(Model model, Worlds trace, long cap) {
     this.trace = trace;
     for (World world : trace.all()) {
-      evaluations.add(new Evaluation(model, world));
+      evaluations.add(new Evaluation(model, world, cap));
     }
   }
 
@@ -38,22 +40,46 @@ public final class Checker {
    * Checks the axioms of {@code model} named in {@code only}, or every axiom when it is empty.
    *
    * @throws CheckInputException when the trace does not fit the model, or {@code only} names an
-   *     axiom identifier the model does not hold
+   *     axiom identifier the model does not hold, or a world needs a number above the default cap
    */
   static Report check(Model model, List<TraceRecord> trace, Set<String> only) {
+    return check(model, trace, only, Evaluation.DEFAULT_CAP);
+  }
+
+  /**
+   * Checks as {@link #check(Model, List, Set)}, with {@code cap} as the largest number a world may
+   * need.
+   *
+   * @throws CheckInputException as there, with {@code cap} in place of the default cap
+   * @throws IllegalArgumentException when {@code cap} is below 0 or above half of
+   *     {@code Long.MAX_VALUE}, so that no successor in a model could overflow
+   */
+  static Report check(Model model, List<TraceRecord> trace, Set<String> only, long cap) {
+    if (cap < 0 || cap > Long.MAX_VALUE / 2) {
+      throw new IllegalArgumentException("the cap is not between 0 and " + Long.MAX_VALUE / 2);
+    }
     Set<String> unknown = new LinkedHashSet<>(only);
     model.axioms().forEach(axiom -> unknown.remove(axiom.id()));
     if (!unknown.isEmpty()) {
       throw new CheckInputException("the model has no axiom " + String.join(", ", unknown));
     }
-    Checker checker = new Checker(model, Worlds.load(model, trace));
+    Checker checker = new Checker(model, Worlds.load(model, trace), cap);
     List<Report.Entry> entries = new ArrayList<>();
     for (Axiom axiom : model.axioms()) {
       if (only.isEmpty() || only.contains(axiom.id())) {
         entries.add(checker.judge(axiom));
       }
     }
-    return new Report(entries, checker.trace, checker.neverTrue());
+    return new Report(entries, checker.trace, checker.neverTrue(), checker.segments());
+  }
+
+  /** The top B of the segment of each world that has one, by world number. */
+  private Map<Integer, Long> segments() {
+    Map<Integer, Long> out = new LinkedHashMap<>();
+    for (Evaluation evaluation : evaluations) {
+      evaluation.segment().ifPresent(top -> out.put(evaluation.world().id(), top));
+    }
+    return out;
   }
 
   private List<String> neverTrue() {
@@ -238,6 +264,8 @@ public final class Checker {
         }
       }
       case Const<?> constant -> {}
+      case Numeral numeral -> {}
+      case Successor successor -> free(successor.of(), bound, out);
       case AppliedFunction<?> applied ->
           applied.arguments().forEach(argument -> free(argument, bound, out));
     }

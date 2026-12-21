@@ -28,10 +28,10 @@ Predicates:
   edits PASS. A change to a behavior-governing constant VALUE FAILS → Standard (timeouts, retry
   limits/backoff, endpoint URLs, feature-flag defaults, pool sizes, page sizes, and similar). There is
   NO blanket "constant-value edits pass" carve-out.
-- **P6 No mechanical-config/build touch:** no change to pom.xml, checkstyle/spotbugs config, CI config,
-  Dagger *Module.java wiring, or docker/app.yml.
-- **P7 No exported-surface change:** no change to any exported type in a *-client-dw5 or *-bundle-*
-  artifact.
+- **P6 No mechanical-config/build touch:** no change to a pom.xml, checkstyle/spotbugs config, CI config or a
+  host's config.yml.
+- **P7 No exported-surface change:** no change to a public type of a module that another module or a host
+  depends on.
 - **P8 No model class or binding:** no change to a model class or a binding.
 
 Fixtures:

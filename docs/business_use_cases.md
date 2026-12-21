@@ -227,6 +227,101 @@ class by name; command line and exit status); `io.proofware.check.MachineReport`
   the clock. Unit tests: `MainTest#nameIsUtcTimeWithMillisAndPid`, `MainTest#twoPidsInOneMillisecondGiveTwoFiles`,
   `MainTest#twoReportsInOneMillisecondAndOneDirectoryGetTwoNames`.
 
+### Order the numbers in a model
+
+**Value:** so that a model states what the code does with counts, positions and ranks, as an order on
+numbers with literals and successor, and the run still judges it. The verdicts speak of the runs checked
+only, and of the numbers 0 up to the bound the report names, never of all the natural numbers. They do
+not say the code conforms to the model.
+
+**System use cases:** [Check a Trace](architecture.md#use-case-check-a-trace).
+
+**Acceptance criteria:**
+- Given a model that orders numbers, when the checker runs on the trace of a verification run, then its
+  axioms get verdicts like any other axiom.
+- Given a model that writes a number literal, when the checker runs, then the literal means that
+  natural number, and it needs no recorded fact.
+- Given a model that writes the successor of a number, when the checker runs, then it means the next
+  natural number, and it needs no recorded fact.
+- Given the recorded numbers differ between two runs, when the checker runs on each, then the verdict of
+  an axiom that orders them follows the numbers recorded.
+- Given an axiom quantifies over the numbers with no guard, when the report is written, then the verdict
+  is evidence over the numbers 0 up to the bound the report names. It says nothing of larger numbers.
+- Given a verdict, when the report is written, then it names the numbers it covers (for example "numbers
+  0..7 in this world"), the test that opened the world, the places and numbers of the violating fact and
+  the code location of each recorded fact the axiom reads directly. Facts read through the body of a
+  definition are not listed.
+- Given a model compares by order two terms of a sort that is neither a number nor a state, or of two
+  different sorts, when the checker builds the model, then the model is rejected as input that cannot be
+  used and no verdict is given.
+- Given a model compares states by order, when the checker runs, then its verdicts are those it had
+  before.
+- Given a model with no number sort, when the checker runs, then its verdicts and rejections are those
+  it had before.
+- Given a name that is not a natural number stands in a numeric place, when the checker runs, then the
+  input cannot be used: the cause names it, and no verdict is given.
+- Given the segment would need a number above 1,000, when the checker runs, then the input cannot be
+  used: the cause names that number and the cap of 1,000, and no verdict is given. A number up to and
+  including 1,000 is allowed. The number needed is the largest number recorded or written in the model,
+  plus the deepest nesting of successors, including those in the body of a definition where it is
+  applied.
+
+**Sequence diagram:** Not yet drawn.
+
+**Code:** `io.proofware.model.Nat`, `Numeral`, `Successor`, `Ordered` (marker that `State` and `Nat`
+extend), `Dsl` (`NAT`, `num`, `succ`; `lt` over `Ordered`), `Term`, `Model`, `Text`;
+`io.proofware.check.Worlds` (the name check), `Evaluation` (the segment and the cap), `Checker`, `Report`,
+`MachineReport`.
+
+**Existing test coverage:** the Box Office fixture has no number, so there is no acceptance test of the
+numeric criteria. Each such criterion is Partial for that reason and is proved by unit tests only, named
+below. The verdicts speak of the recorded runs over the segment. Tests are in `io.proofware.core`
+(`DslTest`, `ModelTest`, `CheckerTest`, `MainTest`).
+- Order on numbers gets verdicts. Partial: no acceptance test. `ModelTest#orderIsLegalOnStatesAndOnNumbers`,
+  `DslTest#orderOnNumbersBuildsTheSameComparisonAsOrderOnStates`,
+  `DslTest#numericSortIsBuiltInAndDistinctFromState`, `CheckerTest#verdictFollowsTheNumbersRecorded`,
+  `CheckerTest#numericFunctionValueIsComparedWithNumeral`.
+- Literal and successor. Partial: no acceptance test. `CheckerTest#numeralNeedsNoRecordedFact`,
+  `CheckerTest#successorOfNumberIsTheNextNumber`, `CheckerTest#successorIsNeverZeroEvenAtTheTopOfTheSegment`,
+  `CheckerTest#successorIsInjective`, `DslTest#numeralAndSuccessorAreTermsOfTheNumericSort`,
+  `DslTest#textRendersNumeralsAndSuccessorsInsideEveryOperator`.
+- Verdict follows the numbers recorded. Partial: no acceptance test. `CheckerTest#verdictFollowsTheNumbersRecorded`,
+  `CheckerTest#numberWithNoFactsMakesEveryPredicateFalse`, `CheckerTest#missingOperandMakesLtEqAndNeFalse`,
+  `CheckerTest#comparisonAboveTheSegmentIsDecidedNumerically`.
+- Unguarded quantifier and the segment named in the report. Partial: no acceptance test.
+  `CheckerTest#unrecordedSuccessorOfTheLargestNumberIsInTheSegment`,
+  `CheckerTest#segmentIsDownwardClosedSoNumbersWithNoFactsAreInIt`,
+  `CheckerTest#elementOfTheNumericSortIsInTheSegment`,
+  `CheckerTest#successorInDefinitionBodyAppliedToSuccessorIsInTheSegment` (a violation one number above
+  the former bound is found, and the cap sees the larger bound),
+  `ModelTest#definitionBodiesCountTowardNestingWhenApplied`, `CheckerTest#reportNamesTheSegmentOfEachWorld`,
+  `MainTest#reportNamesTheSegmentOfEachWorldAndTheMachineReportHoldsIt` (the line "world 1: numbers 0..8
+  in this world" and the machine report row).
+- Violation names the test, places, numbers and code location. Partial: no acceptance test, and the new
+  tests prove only the segment part (the two report tests above). The rest is the report's earlier
+  behaviour, which no new test of a number checks.
+- Comparison on another sort, or of two sorts, is rejected. Partial: no acceptance test.
+  `ModelTest#orderOnAnyOtherSortIsRejected`, `ModelTest#numberAndStateAreNeverCompared`,
+  `ModelTest#numeralOrSuccessorInPlaceOfAnotherSortIsRejected`, `ModelTest#successorOfAnotherSortIsRejected`,
+  `ModelTest#modelMayNotDeclareTheNumericSort`. No earlier test of `lt` on a sort other than a state
+  existed, so none changed.
+- Order on states unchanged, and models with no number sort unchanged: the existing acceptance tests
+  `VerificationRunAcceptanceTest`, `UnusableInputAcceptanceTest` and `WideOfficeAcceptanceTest` (in
+  `io.proofware.acceptance`), with `CheckerTest#modelWithNoNumericSortHasNoSegmentAndNoSegmentLine`,
+  `MainTest#modelWithNoNumericSortPrintsNoSegmentLineAndWritesNoSegmentRow`,
+  `ModelTest#modelWithoutNumbersHasNoNumeralAndNoSuccessor`,
+  `ModelTest#placeOfTheNumericSortNeverMakesPredicateFluent`.
+- A name that is not a natural in a numeric place is input that cannot be used. Partial: no acceptance
+  test. `CheckerTest#nameThatIsNotCanonicalNaturalIsRejected`,
+  `CheckerTest#nameInPlaceOfAnotherSortIsNotReadAsNumber`, `CheckerTest#zeroAndTheLargestLongAreCanonical`,
+  `CheckerTest#numericArgumentOfFunctionIsFoundByItsDecimalName`,
+  `MainTest#nameThatIsNotNaturalGivesExitStatusTwoAndNoVerdict`.
+- The cap of 1,000 on the largest number: 1,000 allowed, 1,001 not. Partial: no acceptance test.
+  `CheckerTest#largestNumberTheSegmentNeedsIsCappedAtOneThousand`,
+  `CheckerTest#numeralOfTheModelCountsTowardTheCap`, `CheckerTest#capIsParameterOfTheCheck`,
+  `MainTest#numberAboveTheCapGivesExitStatusTwoAndNoVerdict`. The cap is a code parameter of the check,
+  not an option.
+
 ### Ship production code that carries no part of the product
 
 **Value:** so that the product serves verification only, as a test library such as Mockito does: it is
