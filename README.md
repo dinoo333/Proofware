@@ -6,6 +6,47 @@ symbols of the model true. While your tests run, an agent records those events a
 then gives every axiom of the model a verdict over the recorded facts. A verdict is evidence about the
 recorded runs, never a proof. Your code is not changed. See [architecture.md §1](docs/architecture.md#1-high-level-architectural-purpose).
 
+## Why: the spec that wandered off
+
+You write down what a program should do in a spec. Then a dev writes the code against that spec. Next
+week you change the spec a little and regenerate the code. Or a dev changes the code and then updates the
+spec. Then another change to one or the other, and another.
+
+A spec says in broad lines what the program should do, and leaves the details out. So there is always a
+gap between the spec and the code. Whoever writes the code, human or machine, crosses that gap by making
+many small decisions at coding time. This is expected, because the spec is only a broad-brush description
+of the code.
+
+These small decisions are harmless while each one stays inside what the spec allows. As long as most do,
+the gap stays narrow. But if enough of them fall outside the spec, especially if they form a cohesive
+group, they widen the gap. The code drifts away from the spec. It does something the spec never
+permitted, and the spec no longer describes this program correctly.
+
+You might think the cure is to redraw the spec from the code. It isn't. Say one decision sat outside the
+spec and was a bug. The redrawn spec now states the bug as a requirement. The next reader trusts it, the
+next machine builds from it, and the error looks intended. A spec derived from the code can't disagree
+with it. It can only tell you that you have the right code, even when you don't.
+
+The spec has to stay independent of the code to be useful and to govern what goes into the code. Its
+claims have to be such that they can demonstrably tell us when the code is wrong.
+
+That is what Proofware does. You map the prose of your spec into claims in a formal model, written in a
+typed Java DSL. Each claim cites the sentence of the spec it came from. To check whether the code is in
+or out of spec, you run your ordinary tests under a Proofware agent. The agent records what happens and
+never changes the code. After the run, a checker judges each claim: violated, held, not exercised or not
+bound. "Held" means nothing broke it in the runs recorded. That is evidence, not proof.
+
+Writing the model has to be independent from writing the code. After all, the model is a formal view of
+the spec. Proofware enforces this with separate spec, model and coding agents, each holding a different
+view over the code base. A person settles every disagreement among them.
+
+Does Proofware prevent drift? That is still under research. But it has found gaps in the specs, the code
+or both. We wrote theory files for EventBob, an event-routing framework, and re-implemented them as
+Proofware models. That work is still moving toward parity, and it already found a few gaps. In one, the
+spec identifies a capability by its name and version, but the code rejected duplicates by name alone.
+And since Proofware was introduced, code generation feels a bit more accurate. That is an impression,
+not a measurement.
+
 ## What it is not
 
 - Not a prover. A verdict is about the recorded runs, never about every possible run.
