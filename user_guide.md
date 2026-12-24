@@ -273,9 +273,9 @@ You write against five types of the package `io.proofware`:
 | Type | Role |
 |---|---|
 | `Binding` | Your class. Its method `bind(Probes)` declares the bound symbols and registers the probes. |
-| `Probes` | `symbols(String...)` declares the bound symbols. `onEnter` and `onReturn` register a probe for a class and a method. |
+| `Probes` | `symbols(String...)` declares the bound symbols. `onEnter`, `onReturn` and `onThrow` register a probe for a class and a method. |
 | `Probe` | `on(Call, Facts)` reports the facts of one call. |
-| `Call` | `self()`, `args()`, `result()` and `arg(int)`: what the probe sees. |
+| `Call` | `self()`, `args()`, `result()`, `thrown()` and `arg(int)`: what the probe sees. |
 | `Facts` | `world`, `fact`, `element` and `nameOf`: where the probe reports to. |
 
 ### The binding class
@@ -292,11 +292,26 @@ You write against five types of the package `io.proofware`:
 - Name a class by its binary name and a method by its simple name. Name a constructor `<init>`.
 - A probe runs for every overload of the method name.
 - `onEnter` runs a probe when the method is entered. `onReturn` runs it when the method returns normally.
-  No return probe runs when the method ends by throwing.
-- `self()` is null for a static method and at the entry of a constructor.
-- `args()` holds the arguments, primitives boxed. An argument is read when the probe runs, so at return a
-  parameter the method assigned shows its last value.
-- `result()` is the returned value, boxed; null at an entry and for a `void` method.
+  `onThrow` runs it when the method ends by throwing: an exception leaves the method and reaches its caller.
+  A call has one end, a normal return or a throw. A binding that saw a call enter knows it has ended
+  when its return probe or its throw probe runs for that call.
+- An exception that the method catches is not a throw. An exception that the method replaces by another
+  is reported as the other one. A `finally` block that lets the exception through reports it once.
+- When a call ends by throwing and the exception passes through several probed methods, each reports in
+  the order of the unwinding: the innermost method first. The same exception object is seen at each level.
+- `thrown()` is the exception at a throw; null at an entry and at a normal return. The same object, with
+  its stack trace and suppressed exceptions, reaches the caller: a probe observes it and never replaces
+  it. A probe must not change it.
+- `self()` is null for a static method, at the entry of a constructor and at the throw of a constructor.
+- A throw of a constructor is reported only after its `super(...)` or `this(...)` call. A throw before
+  that call or inside it is not reported, and neither is the end of that call.
+- `args()` holds the arguments, primitives boxed. An argument is read when the probe runs, so at return or
+  at a throw a parameter the method assigned shows its last value.
+- `result()` is the returned value, boxed; null at an entry, at a throw and for a `void` method. It is
+  never the thrown exception.
+- A call that was entered before the agent instrumented its class, or while the recorder was stopped,
+  can end with no entry seen.
+- A throw probe runs before the lock of a `synchronized` method is released, as a return probe does.
 - A bound method that a probe calls runs no probe. Probes do not run inside probes.
 
 ### Worlds
@@ -330,7 +345,8 @@ sort `Nat` is a decimal number.
 no other object gets it in this run. The object stays reachable until the run ends. Such names vary
 between runs.
 
-A probe that throws does not disturb the code under check. Its failure is a recorder fault.
+A probe that throws does not disturb the code under check, at an entry, a normal return and a throw alike.
+Its failure is a recorder fault, and at a throw the original exception still reaches the caller.
 
 ### Example
 
@@ -342,12 +358,15 @@ public final class OfficeBinding implements Binding {
   // The class literal loads BoxOffice before the agent instruments it.
   private static final String OFFICE = BoxOffice.class.getName();
 
+  private final Attempts attempts = new Attempts();
+
   /** Creates the binding. The agent calls this once. */
   public OfficeBinding() {}
 
   @Override
   public void bind(Probes probes) {
-    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled", "requestedSeat");
+    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled", "requestedSeat",
+        "IssuedFor", "Refused");
 
     probes.onReturn(OFFICE, "<init>", (call, facts) -> {
       facts.world(call.self());
@@ -356,7 +375,12 @@ public final class OfficeBinding implements Binding {
         facts.fact("Blocked", seat);
       }
     });
-    probes.onEnter(OFFICE, "book", (call, facts) -> facts.world(call.self()));
+    probes.onEnter(OFFICE, "book", (call, facts) -> {
+      facts.world(call.self());
+      attempts.enter();
+    });
+    probes.onReturn(OFFICE, "book", (call, facts) -> attempts.end());
+    probes.onThrow(OFFICE, "book", (call, facts) -> attempts.refused(facts));
     probes.onEnter(OFFICE, "bookTogether", (call, facts) -> facts.world(call.self()));
     probes.onEnter(OFFICE, "cancel", (call, facts) -> facts.world(call.self()));
 
@@ -366,6 +390,7 @@ public final class OfficeBinding implements Binding {
       facts.fact("Issued", name);
       facts.fact("seatOf", name, ticket.seat());
       facts.fact("guestOf", name, ticket.guest());
+      attempts.issued(facts, name);
     });
     probes.onReturn(OFFICE, "cancel", (call, facts) -> facts.fact("Cancelled"));
   }
@@ -375,6 +400,11 @@ public final class OfficeBinding implements Binding {
 A world is one box office. The return of the constructor and the entry of `book`, `bookTogether` and
 `cancel` open the world of the box office. `Refunded` is left unbound on purpose. `requestedSeat` is
 declared, but no probe reports it: the box office has no waiting list.
+
+An attempt is one call of `book`. `Attempts` keeps a stack of the open attempts of each thread: the
+entry of `book` names an attempt, and the return or the throw of `book` ends it. `Refused(attempt)` is
+reported at the throw of `book`, and `IssuedFor(ticket, attempt)` when `issue` returns the ticket during
+an open attempt. The axiom `office.A7` reads both.
 
 ## 3. Attach the agent
 
@@ -605,9 +635,9 @@ The report:
 
 ```text
 trace: 6 worlds, 0 facts dropped outside a world, 0 probe failures
-bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat
+bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat, IssuedFor, Refused
 bound symbols never true in any world: Cancelled, requestedSeat
-verdicts: 1 VIOLATED, 2 HELD, 2 NOT EXERCISED, 1 NOT BOUND
+verdicts: 1 VIOLATED, 3 HELD, 2 NOT EXERCISED, 1 NOT BOUND
 result: 1 violated
 
 office.A1  HELD           premise true in 5 of 6 worlds
@@ -618,6 +648,7 @@ office.A2  VIOLATED       in 1 of 6 worlds; first: BoxOfficeHuntTest#blockedSeat
 office.A3  NOT EXERCISED  premise never true; first part never met: Cancelled(s1)
 office.A5  HELD           evaluated in 6 of 6 worlds
 office.A6  NOT EXERCISED  no world gives the variables a value
+office.A7  HELD           premise true in 2 of 6 worlds
 
 office.A4  NOT BOUND      Refunded
 ```
@@ -635,6 +666,8 @@ The exit status is 1. Read it like this:
 - `office.A6` has no premise. It is NOT EXERCISED. The box office has no waiting list, so no world gives
   a value to its variable `r` of sort `Request`. `requestedSeat` is also listed as a bound symbol never
   true in any world.
+- `office.A7` is HELD. A probe on the throw of `book` reported `Refused` in 2 worlds, and no ticket was
+  issued during those attempts. Without `onThrow` the premise could not be reported.
 
 To check one axiom only, add its id after the trace file: `… io.proofware.acceptance.office.OfficeModel
 <trace file> office.A2`.
@@ -684,7 +717,8 @@ office.A2  VIOLATED       in 1 of 6 worlds; first: BoxOfficeHuntTest#blockedSeat
 1. The number of worlds that violate the axiom, and the test of the first one.
 2. The values of the variables under which the axiom is false.
 3. Each fact involved, with the code location where its probe ran: the bound method, plus the line of
-   the return for an `onReturn` probe. An `onEnter` probe gives no line number.
+   the return for an `onReturn` probe and the first line of the method for an `onThrow` probe, not the
+   line that threw. An `onEnter` probe gives no line number.
 
 A violation is not a recorder fault, and it is not a test failure. Read the report's header lines for
 recorder faults too: see [§7](#7-know-what-a-run-did-not-check).

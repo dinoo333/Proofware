@@ -69,6 +69,30 @@ class UnusableInputAcceptanceTest {
   }
 
   @Test
+  void traceNumberBeyondAnInt() throws IOException {
+    Path oversized = Files.writeString(dir.resolve("oversized.jsonl"),
+        "{\"t\":\"bound\",\"symbols\":[]}\n"
+            + "{\"t\":\"world\",\"w\":99999999999,\"test\":\"T#t\"}\n",
+        StandardCharsets.UTF_8);
+
+    assertUnusable(CheckRun.of(OfficeModel.class.getName(), oversized.toString()),
+        "proofware: line 2: \"w\" is a number that cannot be read: it does not fit in 32 bits");
+  }
+
+  @Test
+  void traceLineNestedTooDeep() throws IOException {
+    Path deep = Files.writeString(dir.resolve("deep.jsonl"),
+        "{\"t\":\"fact\",\"w\":1,\"seq\":1,\"p\":\"x\",\"a\":" + "[".repeat(100000)
+            + "],\"at\":\"x\"}\n", StandardCharsets.UTF_8);
+
+    CheckRun run = CheckRun.of(OfficeModel.class.getName(), deep.toString());
+
+    assertUnusable(run, run.errors().lines().findFirst().orElseThrow());
+    assertThat(run.values("cause").getFirst())
+        .startsWith("proofware: line 1: nesting is deeper than 8 levels at column ");
+  }
+
+  @Test
   void traceReportingSymbolTheModelDoesNotDeclare() throws IOException {
     assertUnusable(CheckRun.of(NarrowOfficeModel.class.getName(), TRACE),
         "proofware: the binding reports Cancelled, which the model does not declare");

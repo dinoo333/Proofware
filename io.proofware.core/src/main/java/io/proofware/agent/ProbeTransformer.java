@@ -29,7 +29,8 @@ final class ProbeTransformer implements ClassFileTransformer {
       return null;
     }
     try {
-      return Instrumenter.instrument(bytes, className, methods, loader);
+      return Instrumenter.instrument(bytes, className, methods,
+          registry.throwing(className), loader);
     } catch (Throwable failure) {
       Recorder.report("cannot instrument " + className + ": " + failure);
       return null;

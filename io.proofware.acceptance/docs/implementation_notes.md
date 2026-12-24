@@ -81,6 +81,8 @@
   `faultyWideBindingViolatesSoldAxiomOnCleanRun` is a result about the fixture, not about
   `BoxOffice`. `modelApplyingThreePlacePredicateToTwoArgumentsIsRejected` pins the rejection, in
   the text and in the machine report. The two-place acceptance tests are unchanged.
+- 2026-12-23 / Code agent: A throw probe is proven on the sample. `LeakyBoxOffice` issues the ticket and then throws; `RefusalNightTest` and `LeakyRefusalNightTest` are the two mains; `RefusedSeatAcceptanceTest` records each in a child JVM and expects `office.A7` HELD at `BoxOffice` and VIOLATED at `LeakyBoxOffice`. `VerificationRunAcceptanceTest` counts 8 bound symbols and 3 HELD, and expects the `Refused` fact at the method `BoxOffice.book`.
+- 2026-12-24 / Code agent: `UnusableInputAcceptanceTest#traceNumberBeyondAnInt` and `#traceLineNestedTooDeep` run the checker on a trace with a world number above the `int` range and a line of 100,000 `[`: each gives exit status 2, the cause naming the line, a machine report and no verdict.
 
 ## 5 AI Invariants: correctness, precision, testability
 

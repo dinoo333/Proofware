@@ -56,8 +56,12 @@ Proofware is a checker of recorded runs against a model; it is not any of the fo
 | Axiom | A formula of a model that the checker evaluates | Model, checking | An identified first-order formula of a model, written in the DSL |
 | Binding | The developer's account of which events of the code make which symbols true | Binding | A Java class in test scope that declares the bound symbols and registers the probes |
 | Bound symbol | A symbol a binding declares | Binding, checking | A symbol whose facts the recorder accepts; an axiom can be evaluated only when every symbol it uses is bound |
-| Probe | One entry of a binding | Binding | A class name, a method name, a moment (entry or normal return) and the code that reports facts for that call |
-| Call | What a probe sees | Binding | The receiver, the arguments and the result of one entry or one normal return |
+| Probe | One entry of a binding | Binding | A class name, a method name, a moment (entry, normal return or throw) and the code that reports facts for that call |
+| Call | What a probe sees | Binding | The receiver, the arguments and, by moment, the result of one normal return or the exception of one throw. The result is only the returned value, never the exception; the exception has its own accessor and is the object itself, which a probe must not change |
+| Moment | The point of a call at which a probe runs | Binding, Recording | One of three: entry, normal return, throw. Return always means normal return. A probe registered for one moment never runs at another |
+| Throw (a method ends by throwing) | The moment at which an exception leaves the frame of a probed method and reaches its caller | Binding, Recording | The method ended by an exception that it did not handle. An exception caught inside the method is not a throw. A call that the method makes and whose exception the method catches is a throw of the callee only. A finally that throws instead reports the replacement. The receiver of a constructor that throws is null. Avoid the words failure, error and abort for this moment |
+| End of a call | The normal return or the throw of a call that a binding saw enter | Binding | Derived: it is the normal return or the throw of that call. It is not a fourth moment and no probe registers for it; a binding knows it from its return probe and its throw probe. For a covered call there is exactly one end |
+| Covered call | A call whose entry was seen and whose method is not left before it can end | Binding, Recording | A call of a bound method whose entry the recorder saw. A constructor is covered only once its `super()` or `this()` call has completed; a throw before or inside that call is not a throw of a covered call. A call entered before its class was instrumented, or while the recorder was stopped, is not covered |
 | Fact | A recorded truth | Recording, checking | A bound symbol with the names of its arguments, in one world, with its order in that world and the code location of the call. A fact has one name per place of its symbol, except the `State` of a fluent, which is the fact's order in its world. The name in a `Nat` place follows the Nat entry. The fact of a function has the names of its arguments, then the name of its value |
 | Element | An individual declared to belong to a sort | Recording, checking | A name a probe adds to a sort of the current world, for an individual that no fact mentions |
 | Name | The text that stands for an individual in a fact | Recording | A string the probe chooses; two facts speak of the same individual when they use the same name |
@@ -65,8 +69,9 @@ Proofware is a checker of recorded runs against a model; it is not any of the fo
 | Verification run | A run in which events are recorded | Recording | A JVM started with the agent and a binding |
 | Normal run | Any other run | Recording | A JVM started without the agent; it loads nothing of Proofware. |
 | Production run | A run of the code under check as it is deployed | Recording | A normal run of the deployed code under check; Proofware is never added to it, so it loads no class of Proofware. Distinct from a normal run, which is any run without the agent, including a test run |
-| Agent | The part that watches the bound classes | Recording | The Java agent that adds a call to the recorder at the entry and at each normal return of every bound method |
-| Recorder | The part that turns events into facts | Recording | It runs the probes of each event and writes the trace |
+| Agent | The part that watches the bound classes | Recording | The Java agent that adds a call to the recorder at the entry and at each normal return of every bound method, and at the throw of every bound method that has a probe for that moment. The thrown exception reaches the caller unchanged |
+| Recorder | The part that turns events into facts | Recording | It runs the probes of each entry, normal return and throw and writes the trace. Calls that end by one exception report in unwinding order, the innermost first, one fact per probed frame; a rethrown or replaced exception is reported as the final object |
+| Code location of a throw fact | Where a fact of a throw was reported | Recording | The probed method, at its first line. It is not the line that threw |
 | Trace | The record of one verification run | Recording, checking | A file with one record per line: the bound symbols, worlds, elements, facts, recorder faults and the end of the run |
 | Recorder fault | A failure of Proofware or of the binding during a run, which the trace shows. A failure of the recorder outside a probe and a failed write of the trace are known limits: failures of Proofware that are not recorder faults | Recording, checking | A probe that failed, a fact or an element reported outside a world, a class that could not be instrumented, a function with two values, or a trace that was not closed; never a violation. These are the only causes. A probe that reports a symbol the binding did not declare is a probe that failed |
 | Checker | The part that judges a trace | Checking | It evaluates every axiom in every world of a trace and gives each axiom one verdict. When a check names identifiers of axioms, it evaluates only the named axioms and gives a verdict to them only |
@@ -129,12 +134,16 @@ graph LR
 Description: The vocabulary a developer uses to say which events make which symbols true: binding, probe,
 call, fact, element, world, name.
 
+The vocabulary also has moment, throw and end of a call.
+
 Business capability: Connect a model to code without changing either.
 
 ### Context: Recording
 
 Description: What happens inside a verification run: the agent watches the bound classes, the recorder
 runs the probes and writes the trace. It knows bound symbols by name only and reads no model.
+
+The agent watches the entry, the normal return and the throw of the bound methods. A probe that fails at a throw is a recorder fault and the original exception goes on unchanged.
 
 Business capability: Turn the events of a run into a trace, without disturbing the code under check.
 
@@ -221,3 +230,9 @@ classDiagram
 - The code under check holds nothing that exists for Proofware, and a normal run loads nothing of
   Proofware.
 - Proofware names no class, symbol or axiom of any project it checks.
+- The exception that a bound method throws is observed, never replaced: the same object reaches the caller, with the same stack trace and suppressed exceptions. A probe cannot change it.
+- A probe that fails at a throw is a recorder fault. Nothing is thrown into the code under check, and the original exception goes on unchanged.
+- A method that returns normally records no throw fact, and a method that throws records no return fact. A covered call has exactly one end.
+- The moments are entry, normal return and throw. Return means normal return only, and the result is only the returned value.
+- A symbol that a probe reports at a throw is defined independently of the conclusion of any axiom that uses it. Otherwise the axiom cannot be violated.
+- A bound method that a probe calls runs no probe, and probes do not run inside probes, at a throw too.

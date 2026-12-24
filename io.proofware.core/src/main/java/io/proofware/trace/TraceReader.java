@@ -60,7 +60,11 @@ public final class TraceReader {
 
   private static int number(Map<String, Object> line, String key) {
     if (line.get(key) instanceof Long value) {
-      return Math.toIntExact(value);
+      if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+        throw new IllegalArgumentException("\"" + key + "\" is a number that cannot be read: it "
+            + "does not fit in 32 bits");
+      }
+      return (int) (long) value;
     }
     throw new IllegalArgumentException("\"" + key + "\" is missing or is not a number");
   }

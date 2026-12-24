@@ -2,6 +2,7 @@ package io.proofware.acceptance.office;
 
 import static io.proofware.model.Dsl.STATE;
 import static io.proofware.model.Dsl.axiom;
+import static io.proofware.model.Dsl.exists;
 import static io.proofware.model.Dsl.func;
 import static io.proofware.model.Dsl.lt;
 import static io.proofware.model.Dsl.not;
@@ -41,12 +42,16 @@ public final class OfficeModel {
   /** The marker type of the sort of waiting-list requests. */
   public interface Request {}
 
+  /** The marker type of the sort of booking attempts: one call of {@code book}. */
+  public interface Attempt {}
+
   // ---- Signature ----
 
   public static final Sort<Seat> SEAT = sort("office.V2", "Seat");
   public static final Sort<Guest> GUEST = sort("office.V3", "Guest");
   public static final Sort<Ticket> TICKET = sort("office.V4", "Ticket");
   public static final Sort<Request> REQUEST = sort("office.V11", "Request");
+  public static final Sort<Attempt> ATTEMPT = sort("office.V13", "Attempt");
 
   /** The seat is never sold. */
   public static final Pred1<Seat> BLOCKED = pred("office.V5", "Blocked", SEAT);
@@ -64,6 +69,12 @@ public final class OfficeModel {
   /** The seat a guest on the waiting list asks for. */
   public static final Func1<Request, Seat> REQUESTED_SEAT =
       func("office.V12", "requestedSeat", REQUEST, SEAT);
+
+  /** The booking attempt ended by throwing. */
+  public static final Pred1<Attempt> REFUSED = pred("office.V14", "Refused", ATTEMPT);
+  /** The ticket was issued during the booking attempt. */
+  public static final Pred2<Ticket, Attempt> ISSUED_FOR =
+      pred("office.V15", "IssuedFor", TICKET, ATTEMPT);
 
   private static final Var<State> s = STATE.var("s");
   private static final Var<State> s1 = STATE.var("s1");
@@ -101,14 +112,28 @@ public final class OfficeModel {
       .holds(not(BLOCKED.of(REQUESTED_SEAT.of(r))))
       .gloss("No waiting-list request is for a blocked seat.");
 
+  private static final Var<Attempt> a = ATTEMPT.var("a");
+
+  /**
+   * A fixture of the acceptance test, with no spec sentence: a booking attempt that ends by
+   * throwing issued no ticket. {@code Refused} is reported at the throw of {@code book} and
+   * {@code IssuedFor} by {@code issue}, so no symbol is defined by the conclusion. A ticket of
+   * an earlier attempt for the same seat does not violate it.
+   */
+  public static final Axiom REFUSED_ATTEMPT_ISSUED_NO_TICKET = axiom("office.A7").forAll(a)
+      .holds(REFUSED.of(a).implies(not(exists(k, ISSUED_FOR.of(k, a)))))
+      .gloss("A refused seat has no ticket from the refused attempt.");
+
   private OfficeModel() {}
 
   /** Returns the model of the box office. */
   public static Model model() {
     return Model.of(
         List.of(SEAT, GUEST, TICKET, REQUEST, BLOCKED, ISSUED, SEAT_OF, GUEST_OF, CANCELLED,
-            REFUNDED, REQUESTED_SEAT),
+            REFUNDED, REQUESTED_SEAT, ATTEMPT, REFUSED,
+            ISSUED_FOR),
         List.of(ONE_TICKET_PER_SEAT, NO_TICKET_FOR_BLOCKED_SEAT, NO_TICKET_AFTER_CANCELLING,
-            ONLY_ISSUED_TICKET_REFUNDED, NEVER_CANCELLED, NO_REQUEST_FOR_BLOCKED_SEAT));
+            ONLY_ISSUED_TICKET_REFUNDED, NEVER_CANCELLED, NO_REQUEST_FOR_BLOCKED_SEAT,
+            REFUSED_ATTEMPT_ISSUED_NO_TICKET));
   }
 }

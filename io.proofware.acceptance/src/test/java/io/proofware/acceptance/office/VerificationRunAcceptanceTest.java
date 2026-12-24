@@ -50,7 +50,8 @@ class VerificationRunAcceptanceTest {
     assertThat(run.values("worlds")).containsExactly("6");
     assertThat(run.text())
         .startsWith("trace: 6 worlds, 0 facts dropped outside a world, 0 probe failures\n")
-        .contains("bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat\n");
+        .contains("bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat, "
+            + "IssuedFor, Refused\n");
   }
 
   @Test
@@ -72,6 +73,14 @@ class VerificationRunAcceptanceTest {
   void axiomTheCodeObeysIsHeld() throws IOException {
     assertThat(axiom(run(), "office.A1"))
         .containsExactly("HELD", "premise true in 5 of 6 worlds");
+  }
+
+  @Test
+  void axiomAboutRefusedAttemptIsHeldWhereTheCodeIssuesNoTicketForIt() throws IOException {
+    // Refused is reported at the throw of book: the two tests that refuse a seat make the premise
+    // true. Without onThrow the axiom would be NOT EXERCISED.
+    assertThat(axiom(run(), "office.A7"))
+        .containsExactly("HELD", "premise true in 2 of 6 worlds");
   }
 
   @Test
@@ -100,7 +109,7 @@ class VerificationRunAcceptanceTest {
 
     assertThat(run.status()).isEqualTo(Main.VIOLATED);
     assertThat(run.text())
-        .contains("verdicts: 1 VIOLATED, 2 HELD, 2 NOT EXERCISED, 1 NOT BOUND\n")
+        .contains("verdicts: 1 VIOLATED, 3 HELD, 2 NOT EXERCISED, 1 NOT BOUND\n")
         .contains("result: 1 violated\n");
     List<String> lines = run.errors().lines().toList();
     assertThat(lines).hasSize(1);
@@ -126,7 +135,7 @@ class VerificationRunAcceptanceTest {
     Model model = OfficeModel.model();
 
     assertThat(bound).containsExactly("Blocked", "Issued", "seatOf", "guestOf", "Cancelled",
-        "requestedSeat");
+        "requestedSeat", "IssuedFor", "Refused");
     assertThat(bound).allSatisfy(symbol -> assertThat(model.symbol(symbol)).as(symbol)
         .isNotNull().isNotInstanceOf(Definition.class));
   }
@@ -137,7 +146,8 @@ class VerificationRunAcceptanceTest {
 
     assertThat(run.all("axiom")).extracting(row -> row.get(0) + " " + row.get(1))
         .containsExactly("office.A1 HELD", "office.A2 VIOLATED", "office.A3 NOT EXERCISED",
-            "office.A4 NOT BOUND", "office.A5 HELD", "office.A6 NOT EXERCISED");
+            "office.A4 NOT BOUND", "office.A5 HELD", "office.A6 NOT EXERCISED",
+            "office.A7 HELD");
   }
 
   @Test
@@ -170,8 +180,10 @@ class VerificationRunAcceptanceTest {
       Integer last = lastSequence.put(fact.group(1), sequence);
       assertThat(sequence).as("order in world " + fact.group(1))
           .isEqualTo(last == null ? 1 : last + 1);
-      assertThat(fact.group(5)).as("code location")
-          .matches("io\\.proofware\\.acceptance\\.office\\.BoxOffice\\.(<init>|issue):\\d+");
+      // A fact of Refused is reported at the throw of book, whose location is the method.
+      assertThat(fact.group(5)).as("code location of " + fact.group(3))
+          .matches("io\\.proofware\\.acceptance\\.office\\.BoxOffice\\."
+              + (fact.group(3).equals("Refused") ? "book" : "(<init>|issue)") + ":\\d+");
     }
     assertThat(lastSequence).hasSize(6);
   }

@@ -403,6 +403,34 @@ class MainTest {
   }
 
   @Test
+  void traceLineNestedTooDeepGivesExitStatusTwoAndNoStackTrace() throws IOException {
+    Files.writeString(trace, "{\"t\":\"fact\",\"w\":1,\"seq\":1,\"p\":\"x\",\"a\":"
+        + "[".repeat(100000) + "],\"at\":\"x\"}\n");
+
+    int status = run(SHOP, trace.toString());
+
+    assertThat(status).isEqualTo(Main.UNREADABLE);
+    assertThat(printed(err)).startsWith("proofware: line 1: nesting is deeper than 8 levels");
+    assertThat(printed(out)).isEmpty();
+    assertThat(lastReport(1)).containsExactly(List.of("exit status", "2"),
+        List.of("cause", printed(err).lines().findFirst().orElseThrow()));
+  }
+
+  @Test
+  void traceNumberBeyondAnIntGivesExitStatusTwoNamingTheLineAndTheKey() throws IOException {
+    Files.writeString(trace, "{\"t\":\"bound\",\"symbols\":[]}\n"
+        + "{\"t\":\"world\",\"w\":99999999999,\"test\":\"T#t\"}\n");
+
+    int status = run(SHOP, trace.toString());
+
+    assertThat(status).isEqualTo(Main.UNREADABLE);
+    assertThat(printed(err)).startsWith("proofware: line 2: \"w\" is a number that cannot be read");
+    assertThat(printed(out)).isEmpty();
+    assertThat(lastReport(1)).containsExactly(List.of("exit status", "2"),
+        List.of("cause", printed(err).lines().findFirst().orElseThrow()));
+  }
+
+  @Test
   void missingArgumentsGiveExitStatusTwo() {
     assertThat(run(SHOP)).isEqualTo(Main.UNREADABLE);
     assertThat(printed(err)).startsWith("usage: ");

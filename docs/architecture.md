@@ -85,8 +85,8 @@ behaviour. It depends on nothing.
 ### Layer: Recording — io.proofware.agent
 
 Description: Internal. The agent entry point, the instrumentation of bound methods, and the recorder that
-runs the probes and writes the trace. Only the recorder's two entry methods are called from outside, by
-the instrumented code.
+runs the probes and writes the trace. Only the recorder's three entry methods (entry, normal return and
+throw) are called from outside, by the instrumented code.
 
 ### Layer: Trace — io.proofware.trace
 
@@ -190,11 +190,17 @@ Scenarios:
     start.
   - Alternate scenario 1b: a bound class cannot be instrumented, or its class loader does not see the
     recorder, then the class is left unchanged and a recorder fault is written.
-- Scenario 2: a bound method is entered or returns normally, then each probe registered for that moment
-  is given the receiver, the arguments and the result, and the code under check continues unchanged.
-  - Alternate scenario 2a: a probe throws, or reports a symbol the binding did not declare, then nothing
-    is thrown into the code under check and a recorder fault is written.
-  - Alternate scenario 2b: a bound method ends by throwing, then no return probe runs.
+- Scenario 2: a bound method is entered, returns normally or ends by throwing, then each probe registered
+  for that moment is given the receiver, the arguments and, by moment, the result or the thrown
+  exception, and the code under check continues unchanged.
+  - Alternate scenario 2a: a probe throws at any moment, including a throw, or reports a symbol the
+    binding did not declare, then nothing is thrown into the code under check, the original exception
+    goes on unchanged and a recorder fault is written.
+  - Alternate scenario 2b: a bound method ends by throwing, then each throw probe runs and the original
+    exception reaches the caller unchanged. A throw before or inside the superclass or own constructor
+    call is not covered. A method that catches the exception inside does not end by throwing.
+  - Alternate scenario 2c: probed calls nest and one exception unwinds through them, then one fact per
+    probed frame is recorded, innermost first.
 - Scenario 3: a probe opens a world with a key object, then that world becomes current for the reporting
   thread, and the trace names the first test seen running while the world was current.
 - Scenario 4: a probe reports a fact or an element, then it is written to the trace with the current
@@ -255,6 +261,10 @@ Scenarios:
 - The code under check never depends on Proofware. A binding names classes and methods by name.
 - The recorder never throws into the code under check.
 - The agent changes only the bodies of bound methods. It adds no field and no method to a class.
+- A throw probe rethrows the original exception object, with its stack trace and suppressed exceptions
+  unchanged.
+- Only instrumented code calls the recorder's throw entry. A method with no throw probe keeps its
+  bytecode.
 - The checker loads exactly one class of the project, the named model class. It loads no class of the code
   under check and no binding.
 - A model class depends only on `io.proofware.model` and the JDK.

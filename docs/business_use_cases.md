@@ -86,15 +86,23 @@ and no formula is copied out of the model.
 **System use cases:** [Record a Verification Run](architecture.md#use-case-record-a-verification-run).
 
 **Acceptance criteria:**
-- Given a binding names a method of a class, when that method is entered or returns normally in a
-  verification run, then the binding's probe is given the receiver, the arguments and the result of
-  the call.
+- Given a binding names a method of a class, when that method is entered, returns normally or ends by
+  throwing in a verification run, then the binding's probe is given the receiver and the arguments of
+  the call, and the result on a normal return or the thrown exception on a throw.
 - Given a probe reports a fact, when the run is recorded, then the trace holds the fact with its world,
   its order in that world and the code location of the call.
 - Given a class the binding names, when it runs in a verification run, then each call returns or throws
-  what it would in a normal run.
+  what it would in a normal run: the exception that reaches the caller is the same exception object, with
+  the same stack trace and the same suppressed exceptions.
+- Given a binding reports a fact when a named method ends by throwing, when that method throws in a
+  verification run, then the trace holds that fact.
+- Given a named method returns normally, when the run is recorded, then the trace holds no fact that
+  the binding reports for a throw of that call.
+- Given a binding saw a covered call enter, when that call ends, normally or by throwing, then the
+  binding can tell that the call has ended.
 - Given a probe fails, or reports a symbol the binding did not declare, when the run goes on, then the
-  code under check is not disturbed and the failure is recorded as a recorder fault.
+  code under check is not disturbed and the failure is recorded as a recorder fault. This holds when
+  the probe fails while the method ends by throwing: the caller still gets the original exception.
 - Given the binding cannot be loaded, when a verification run is started, then the run does not start.
 
 **Sequence diagram:** Not yet drawn.
@@ -102,7 +110,10 @@ and no formula is copied out of the model.
 **Code:** `io.proofware.Binding`, `io.proofware.Probes`, `io.proofware.Probe`, `io.proofware.Call` and
 `io.proofware.Facts` (what the developer writes against); `io.proofware.agent.Agent` (loads the binding,
 starts the recorder, instruments the bound classes); `io.proofware.agent.Instrumenter` (adds the entry
-and return calls); `io.proofware.agent.Recorder` (runs the probes and writes the trace).
+and return calls); `io.proofware.agent.Recorder` (runs the probes and writes the trace). The throw moment is `Probes#onThrow`
+and `Call#thrown`; `Instrumenter` adds the throw call and `ProbeRegistry` holds the throw probes. No call
+is made for the end of a call: the binding derives it from its return and throw probes (the sample
+binding `io.proofware.acceptance.office.OfficeBinding`, with `Attempts`).
 
 **Existing test coverage:** acceptance tests first; unit tests are labelled.
 - Receiver, arguments and result: `VerificationRunAcceptanceTest#probeIsGivenTheReceiverOfTheCall`,
@@ -120,6 +131,38 @@ and return calls); `io.proofware.agent.Recorder` (runs the probes and writes the
   methods with the agent attached, and the build fails if one fails. `BoxOfficeTest#bookingTakenSeatIsRefused`
   and `BoxOfficeTest#bookingBlockedSeatIsRefused` cover throws. Unit test:
   `InstrumenterTest#instrumentedMethodsReturnAndThrowAsBefore`.
+- Ends by throwing (the Box Office sample, fixture axiom office.A7, which is a fixture and no business
+  use case): a fact reported when `book` throws is held at the real office and violated at one that
+  issues the ticket and then throws: `RefusedSeatAcceptanceTest#refusedSeatHasNoTicketIsHeldAtTheRealBoxOffice`,
+  `RefusedSeatAcceptanceTest#refusedSeatHasNoTicketIsViolatedWhenTheTicketIsIssuedThenTheCallThrows`
+  (driven by `RefusalNightTest` and `LeakyRefusalNightTest`). Unit tests:
+  `InstrumenterTest#throwProbeSeesTheThrownObjectTheReceiverAndTheArguments`,
+  `RecorderTest#throwFactsFollowTheEntriesInUnwindingOrderAndSeeTheThrownObject`,
+  `ProbeTransformerTest#classBoundOnlyByThrowProbeIsInstrumented`.
+- Same exception as in a normal run: `ThrownFailureAcceptanceTest#callerGetsSameFailureWithTheAgentAndThrowProbe`
+  runs the Box Office sample in two JVMs, one with no agent and one with the agent and a throw probe, and
+  the printed class, message, cause, suppressed count and every stack frame are equal;
+  `ThrownFailureAcceptanceTest#stackTraceOfTheFailureStartsInBookAndHoldsNoFrameOfTheAgent` and
+  `ThrownFailureAcceptanceTest#theThrowsAreRecordedWhileTheCallerGetsTheSameFailures` (the throws are
+  recorded, with no recorder fault). Partial: across two JVMs the sameness is shown by equal
+  description, not by identity of the object, and the sample's exceptions carry no cause and no
+  suppressed exception, so those two are compared only as null and zero. Identity, a non-empty
+  suppressed list and a rethrow are proved by unit tests:
+  `InstrumenterTest#sameExceptionWithItsStackTraceAndSuppressedReachesTheCaller`,
+  `InstrumenterTest#finallyThatRethrowsAndReplacedExceptionAreEachOneThrow`,
+  `InstrumenterTest#hookThatFailsInsideTheHandlerCannotReplaceTheOriginal`.
+- No throw fact on a normal return. Partial: no acceptance test asserts it directly (the real office
+  holds A7 only because normal bookings add no `Refused`). Unit tests:
+  `InstrumenterTest#normalReturnRecordsNoThrowAndThrowRecordsNoReturn`,
+  `InstrumenterTest#exceptionCaughtInsideTheMethodRecordsNoThrowOfTheCaller`.
+- The call has ended. Partial: there is no end probe; the sample binding pairs each entry with its
+  return or throw, and its `Refused` fact names the attempt that entered, so the throwing end is shown by
+  the two acceptance tests above. No test asserts the normal end alone or an end with no entry. Limits
+  of a covered call (a throw before or inside the superclass or own constructor call): unit tests
+  `InstrumenterTest#constructorThrowAfterSuperCallHasNoReceiverAndIsReportedOnce`,
+  `InstrumenterTest#constructorThrowBeforeTheSuperCallIsNotReported`.
+- Probe that fails while the method ends by throwing. Partial: acceptance covers a failing probe at the
+  other moments only. Unit test: `InstrumenterTest#failingThrowProbeIsRecorderFaultAndOriginalReachesTheCaller`.
 - Probe failure and undeclared symbol:
   `CleanAndFaultyRunAcceptanceTest#failingProbeAndUndeclaredSymbolAreRecorderFaultsAndTheCodeRunsOn`.
   Unit tests: `InstrumenterTest#failingProbeDoesNotDisturbTheCode`,

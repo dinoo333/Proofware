@@ -114,9 +114,9 @@ source, and the name `Ticket#1` on the order the tests run.
 
 ```text
 trace: 6 worlds, 0 facts dropped outside a world, 0 probe failures
-bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat
+bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat, IssuedFor, Refused
 bound symbols never true in any world: Cancelled, requestedSeat
-verdicts: 1 VIOLATED, 2 HELD, 2 NOT EXERCISED, 1 NOT BOUND
+verdicts: 1 VIOLATED, 3 HELD, 2 NOT EXERCISED, 1 NOT BOUND
 result: 1 violated
 
 office.A1  HELD           premise true in 5 of 6 worlds
@@ -127,6 +127,7 @@ office.A2  VIOLATED       in 1 of 6 worlds; first: BoxOfficeHuntTest#blockedSeat
 office.A3  NOT EXERCISED  premise never true; first part never met: Cancelled(s1)
 office.A5  HELD           evaluated in 6 of 6 worlds
 office.A6  NOT EXERCISED  no world gives the variables a value
+office.A7  HELD           premise true in 2 of 6 worlds
 
 office.A4  NOT BOUND      Refunded
 ```
@@ -140,6 +141,8 @@ office.A4  NOT BOUND      Refunded
   in any of them.
 - `office.A6` has no premise. It is NOT EXERCISED: no world has a waiting-list request, so its variable
   `r` never got a value.
+- `office.A7` is HELD: a probe on the throw of `book` reported `Refused` in 2 worlds, and no ticket was issued
+  during those refused attempts. Before `onThrow` this axiom could not be bound.
 
 ## Status and documentation
 
