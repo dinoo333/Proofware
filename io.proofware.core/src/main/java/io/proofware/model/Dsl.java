@@ -15,6 +15,12 @@ public final class Dsl {
   /** The built-in sort of the moments of a world. A predicate that starts with it is a fluent. */
   public static final Sort<State> STATE = new Sort<>("State", "State");
 
+  /**
+   * The built-in sort of the natural numbers 0, 1, 2, ... It is distinct from {@link #STATE}, and a
+   * place of this sort never makes a predicate a fluent.
+   */
+  public static final Sort<Nat> NAT = new Sort<>("Nat", "Nat");
+
   private Dsl() {}
 
   /** Declares a sort. */
@@ -37,6 +43,18 @@ public final class Dsl {
     return new Pred2<>(id, name, first, second);
   }
 
+  /** Declares a predicate with three arguments. */
+  public static <A, B, C> Pred3<A, B, C> pred(String id, String name, Sort<A> first,
+      Sort<B> second, Sort<C> third) {
+    return new Pred3<>(id, name, first, second, third);
+  }
+
+  /** Declares a predicate with four arguments. */
+  public static <A, B, C, D> Pred4<A, B, C, D> pred(String id, String name, Sort<A> first,
+      Sort<B> second, Sort<C> third, Sort<D> fourth) {
+    return new Pred4<>(id, name, first, second, third, fourth);
+  }
+
   /** Declares a constant. */
   public static <S> Const<S> constant(String id, String name, Sort<S> sort) {
     return new Const<>(id, name, sort);
@@ -54,6 +72,12 @@ public final class Dsl {
     return new Func2<>(id, name, first, second, result);
   }
 
+  /** Declares a function with three arguments. */
+  public static <A, B, C, R> Func3<A, B, C, R> func(String id, String name, Sort<A> first,
+      Sort<B> second, Sort<C> third, Sort<R> result) {
+    return new Func3<>(id, name, first, second, third, result);
+  }
+
   /** Defines a predicate without parameters as equivalent to {@code body}. */
   public static Def0 def(String id, String name, Formula body) {
     return new Def0(id, name, body);
@@ -68,6 +92,12 @@ public final class Dsl {
   public static <A, B> Def2<A, B> def(String id, String name, Var<A> first, Var<B> second,
       Formula body) {
     return new Def2<>(id, name, first, second, body);
+  }
+
+  /** Defines a predicate with three parameters as equivalent to {@code body}. */
+  public static <A, B, C> Def3<A, B, C> def(String id, String name, Var<A> first, Var<B> second,
+      Var<C> third, Formula body) {
+    return new Def3<>(id, name, first, second, third, body);
   }
 
   /** Returns the conjunction of {@code parts}; a conjunct that is a conjunction is flattened. */
@@ -111,9 +141,22 @@ public final class Dsl {
     return new Formula.Quantified(true, Parts.of(variable), body);
   }
 
-  /** Returns the formula that says state {@code earlier} comes before state {@code later}. */
-  public static Formula lt(Term<State> earlier, Term<State> later) {
+  /**
+   * Returns the formula that says {@code earlier} comes before {@code later}: two states, or two
+   * numbers. A model has no other order: it writes {@code lt} or {@code eq}.
+   */
+  public static <S extends Ordered> Formula lt(Term<S> earlier, Term<S> later) {
     return new Formula.Comparison(Formula.Operator.LT, earlier, later);
+  }
+
+  /** Returns the numeral of the natural number {@code value}. */
+  public static Term<Nat> num(long value) {
+    return new Numeral(value);
+  }
+
+  /** Returns the successor of {@code number}. */
+  public static Term<Nat> succ(Term<Nat> number) {
+    return new Successor(number);
   }
 
   /** Starts an axiom with its axiom identifier. */

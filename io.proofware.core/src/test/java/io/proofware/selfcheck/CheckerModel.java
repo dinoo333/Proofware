@@ -69,6 +69,8 @@ public final class CheckerModel {
   public static final Pred0 Reported = pred("pw.V10", "Reported");
   /** The report was written out as text. */
   public static final Pred0 Printed = pred("pw.V11", "Printed");
+  /** The check ended by throwing because its input cannot be used. */
+  public static final Pred0 Rejected = pred("pw.V37", "Rejected");
   /** The text of the report says the result is unreliable. */
   public static final Pred0 SaysUnreliable = pred("pw.V12", "SaysUnreliable");
   /** The trace given to the check holds a recorder fault. */
@@ -181,6 +183,22 @@ public final class CheckerModel {
       .holds(Reported.and(Bound.of(x)).and(not(HadFact.of(x))).implies(NamedNeverTrue.of(x)))
       .gloss("The report names every bound symbol that no world made true.");
 
+  /**
+   * Origin: domain_spec.md, Exit status: "2 when the input of the check cannot be used, and then
+   * no verdict is given"; domain_spec.md, Machine report: "When the input of the check cannot be
+   * used, it states the cause and gives no verdict."; architecture.md, Checking use case,
+   * Scenario 3: "the cause is reported, no verdict is given, and the exit status is 2".
+   *
+   * <p>This axiom states only that part of these sentences which concerns a call of
+   * {@code Checker.check} that ends by rejecting its input. It leaves out the model that cannot
+   * be loaded and the trace that cannot be read, which end before {@code Checker.check}, the cause
+   * reported and the exit status. {@code Rejected} is reported at the throw of {@code check} and
+   * {@code HasVerdict} at the return of {@code judge}, so neither defines the other.
+   */
+  public static final Axiom rejectedInputGetsNoVerdict = axiom("pw.A20").forAll(a, v)
+      .holds(Rejected.implies(not(HasVerdict.of(a, v))))
+      .gloss("When a check ends by rejecting its input, no axiom has a verdict in that check.");
+
   private CheckerModel() {}
 
   /** Returns the model of the checker. */
@@ -189,12 +207,13 @@ public final class CheckerModel {
         List.of(Axiom, Verdict, Symbol, violated, held, notExercised, notBound, InModel,
             NamesAxioms, Named, HasVerdict, HasPremise, PremiseTrue, Checkable, Valued, Reported,
             Printed, SaysUnreliable, RecorderFaulted, Bound, HadFact, NamedNeverTrue, Exit0,
-            Exit1, Exit2, Exit3, Exit4, Exited, Selected),
+            Exit1, Exit2, Exit3, Exit4, Exited, Selected, Rejected),
         List.of(everyAxiomGetsAVerdict, onlyNamedAxiomsGetAVerdict, noAxiomHasTwoVerdicts,
             heldNeedsATruePremise, heldWithoutPremiseNeedsValues, unvaluedAxiomIsNotExercised,
             unmetPremiseIsNotExercised, unboundAxiomIsNotBound, violationExitsWithOne,
             cleanCheckExitsWithZero, faultedCheckExitsWithThree, noReportExitsWithTwo,
             exitFourNeedsAReportWithoutViolation,
-            exitTwoGivesNoVerdict, faultedReportSaysUnreliable, neverTrueSymbolIsNamed));
+            exitTwoGivesNoVerdict, faultedReportSaysUnreliable, neverTrueSymbolIsNamed,
+            rejectedInputGetsNoVerdict));
   }
 }

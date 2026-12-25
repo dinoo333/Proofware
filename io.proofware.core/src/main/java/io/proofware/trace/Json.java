@@ -7,11 +7,21 @@ import java.util.Map;
 
 /** The small part of JSON a trace line uses: objects, arrays, strings and whole numbers. */
 final class Json {
+  /**
+   * The deepest nesting of objects and arrays a line may have. A trace line is one object of
+   * strings, numbers and one array of strings, so it nests twice; the limit leaves room for more
+   * and stops a line that would exhaust the stack of the reader.
+   */
+  static final int DEFAULT_DEPTH = 8;
+
   private final String text;
+  private final int limit;
+  private int depth;
   private int position;
 
-  private Json(String text) {
+  private Json(String text, int limit) {
     this.text = text;
+    this.limit = limit;
   }
 
   static String quote(String value) {
@@ -40,11 +50,25 @@ final class Json {
   /**
    * Reads one object. A string value is a String, a number a Long, an array a List.
    *
-   * @throws IllegalArgumentException when the text is not one object
+   * @throws IllegalArgumentException when the text is not one object, or nests objects and arrays
+   *     deeper than {@link #DEFAULT_DEPTH} levels
+   */
+  static Map<String, Object> object(String text) {
+    return object(text, DEFAULT_DEPTH);
+  }
+
+  /**
+   * Reads one object as {@link #object(String)} does, with {@code limit} levels of nesting. The
+   * object itself is level 1; a string or a number is no level.
+   *
+   * @throws IllegalArgumentException when {@code limit} is below 1, or as there
    */
   @SuppressWarnings("unchecked")
-  static Map<String, Object> object(String text) {
-    Json json = new Json(text);
+  static Map<String, Object> object(String text, int limit) {
+    if (limit < 1) {
+      throw new IllegalArgumentException("the nesting limit is below 1");
+    }
+    Json json = new Json(text, limit);
     Object value = json.value();
     json.skipSpace();
     if (json.position != text.length() || !(value instanceof Map)) {
@@ -57,10 +81,16 @@ final class Json {
     skipSpace();
     char c = peek();
     if (c == '{') {
-      return objectValue();
+      enter();
+      Map<String, Object> out = objectValue();
+      depth--;
+      return out;
     }
     if (c == '[') {
-      return arrayValue();
+      enter();
+      List<Object> out = arrayValue();
+      depth--;
+      return out;
     }
     if (c == '"') {
       return stringValue();
@@ -69,6 +99,15 @@ final class Json {
       return numberValue();
     }
     throw new IllegalArgumentException("unexpected '" + c + "' at column " + (position + 1));
+  }
+
+  /** Opens one level, or rejects the line when that level is deeper than the limit. */
+  private void enter() {
+    if (depth == limit) {
+      throw new IllegalArgumentException("nesting is deeper than " + limit + " levels at column "
+          + (position + 1));
+    }
+    depth++;
   }
 
   private Map<String, Object> objectValue() {

@@ -1,8 +1,10 @@
 package io.proofware.check;
 
 import io.proofware.model.Definition;
+import io.proofware.model.Dsl;
 import io.proofware.model.Function;
 import io.proofware.model.Model;
+import io.proofware.model.Sort;
 import io.proofware.model.Symbol;
 import io.proofware.trace.TraceRecord;
 import java.util.ArrayList;
@@ -53,6 +55,9 @@ final class Worlds {
           throw new CheckInputException("the trace holds an element of sort " + element.sort()
               + ", which the model does not use");
         }
+        if (element.sort().equals(Dsl.NAT.name())) {
+          natural(element.name(), "the element of sort " + element.sort());
+        }
         world(element.world()).add(element);
       }
       case TraceRecord.Fact fact -> add(fact);
@@ -90,6 +95,12 @@ final class Worlds {
       throw new CheckInputException("a fact of " + fact.symbol() + " has " + fact.names().size()
           + " names, and the model declares " + size);
     }
+    List<Sort<?>> sorts = model.factSorts(fact.symbol());
+    for (int i = 0; i < size; i++) {
+      if (sorts.get(i).equals(Dsl.NAT)) {
+        natural(fact.names().get(i), "place " + (i + 1) + " of the fact of " + fact.symbol());
+      }
+    }
     World world = world(fact.world());
     if (model.symbol(fact.symbol()) instanceof Function) {
       List<String> arguments = fact.names().subList(0, size - 1);
@@ -102,6 +113,28 @@ final class Worlds {
       }
     }
     world.add(fact);
+  }
+
+  /**
+   * Returns the number {@code name} stands for.
+   *
+   * @throws CheckInputException when {@code name} is not a natural number in canonical decimal
+   *     form: digits only, no sign, no leading zero, and at most {@code Long.MAX_VALUE}
+   */
+  static long natural(String name, String where) {
+    boolean canonical = !name.isEmpty() && (name.equals("0") || name.charAt(0) != '0');
+    for (int i = 0; canonical && i < name.length(); i++) {
+      canonical = name.charAt(i) >= '0' && name.charAt(i) <= '9';
+    }
+    if (canonical) {
+      try {
+        return Long.parseLong(name);
+      } catch (NumberFormatException tooLarge) {
+        canonical = false;
+      }
+    }
+    throw new CheckInputException("the trace holds \"" + name + "\" in " + where
+        + ", which is not a natural number in decimal form");
   }
 
   private World world(int id) {

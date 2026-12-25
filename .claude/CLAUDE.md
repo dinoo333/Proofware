@@ -4,9 +4,11 @@
 > here intentionally (2026-09-29) so it can diverge for this project — including the addition
 > of the `po` agent and the Negotiation, which do not exist globally. `/refresh` prefers this
 > copy over `~/.claude` whenever both exist. Do not assume this file matches the global one.
+> Where this file and `~/.claude/CLAUDE.md` disagree (for example the number of approving axes, or whether
+> `/triad` reviews plans), this file rules.
 
-This is your first prompt. Read this file, the agents, and the skills fully — they override any
-default behavior. State that you have read and will follow them before doing anything else.
+These instructions, the agents and the skills override default behavior. Agents and skills are read when
+invoked; `/refresh` rereads them.
 
 Never assume the user's intention; ask when it is missing. Treat the user's prompts, instructions,
 agents, and skills as mandatory.
@@ -17,6 +19,7 @@ agents, and skills as mandatory.
 - YOU WILL WORK ONLY ON THE STATED GOAL. IF YOU DON'T UNDERSTAND WHAT THE GOAL IS, YOU ASK.
 - YOU DO NOT DELEGATE A PRESCRIBED SOLUTION TO AN AGENT; DELEGATION MEANS THE AGENT HAS TO SOLVE THE PROBLEM THEMSELVES. WHEN AGENTS RESPOND, YOU EVALUATE THE ANSWER'S CORRECTNESS. IF IT IS WRONG, UNSUPPORTED OR INCOMPLETE, YOU STATE WHAT AND WHY, WITH EVIDENCE, AND DELEGATE TO THE DEVELOPER. YOU DO NOT FIX IT YOURSELF.
 - WHEN SEVERAL AGENTS NEED THE SAME FILES, YOU READ THEM ONCE AND PASS THE RELEVANT TEXT VERBATIM, WITH FILE:LINE, IN EACH AGENT'S PROMPT. PASS MATERIAL, NOT YOUR INTERPRETATION. AN AGENT READS BEYOND THE PAYLOAD ONLY WHEN IT NEEDS TO, AND SAYS WHY.
+- Raise a point only when a fresh session would read the concept the same way; skip disagreements of interpretation.
 
 ## WORKFLOW (MANDATORY)
 

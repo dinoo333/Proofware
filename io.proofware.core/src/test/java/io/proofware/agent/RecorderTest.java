@@ -62,6 +62,37 @@ class RecorderTest {
   }
 
   @Test
+  void throwFactsFollowTheEntriesInUnwindingOrderAndSeeTheThrownObject() throws IOException {
+    registry.symbols("Entered", "Ended");
+    registry.onEnter("shop.Till", "outer", (call, facts) -> {
+      facts.world(call.self());
+      facts.fact("Entered", "outer");
+    });
+    registry.onEnter("shop.Till", "inner", (call, facts) -> facts.fact("Entered", "inner"));
+    registry.onThrow("shop.Till", "inner", (call, facts) ->
+        facts.fact("Ended", "inner", call.thrown().getMessage()));
+    registry.onThrow("shop.Till", "outer", (call, facts) ->
+        facts.fact("Ended", "outer", call.thrown().getMessage()));
+    Object till = new Object();
+    RuntimeException failure = new RuntimeException("refused");
+
+    List<TraceRecord> trace = record(() -> {
+      Object[] none = new Object[0];
+      Recorder.enter("shop.Till outer", till, none);
+      Recorder.enter("shop.Till inner", till, none);
+      Recorder.thrown(failure, "shop.Till inner", till, none);
+      Recorder.thrown(failure, "shop.Till outer", till, none);
+    });
+
+    List<String> facts = trace.stream().filter(TraceRecord.Fact.class::isInstance)
+        .map(record -> (TraceRecord.Fact) record)
+        .map(fact -> fact.symbol() + " " + String.join(" ", fact.names())).toList();
+    assertThat(facts).containsExactly("Entered outer", "Entered inner", "Ended inner refused",
+        "Ended outer refused");
+    assertThat(trace).noneMatch(TraceRecord.Fault.class::isInstance);
+  }
+
+  @Test
   void eachKeyHasItsOwnWorldAndItsOwnOrder() throws IOException {
     registry.symbols("Open");
     registry.onEnter("shop.Till", "open", (call, facts) -> {

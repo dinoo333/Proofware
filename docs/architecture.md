@@ -85,8 +85,8 @@ behaviour. It depends on nothing.
 ### Layer: Recording — io.proofware.agent
 
 Description: Internal. The agent entry point, the instrumentation of bound methods, and the recorder that
-runs the probes and writes the trace. Only the recorder's two entry methods are called from outside, by
-the instrumented code.
+runs the probes and writes the trace. Only the recorder's three entry methods (entry, normal return and
+throw) are called from outside, by the instrumented code.
 
 ### Layer: Trace — io.proofware.trace
 
@@ -99,9 +99,25 @@ Description: SPI. The DSL a model class is written in: it builds a signature and
 only formula tree and rejects a model the checker cannot evaluate when the model is built. It reads no file
 and depends on nothing.
 
+A symbol has as many places as its signature declares, and the DSL checks the number and sorts of
+the arguments at compile time.
+
+The ladder of typed widths is its present end: a predicate has up to four places, a definition and a
+function up to three. This is not a rule.
+
+The numeric sort is built in, distinct from State, and no model declares it. Numerals and the
+successor are terms of their own, total over the numeric domain. Both sorts with an order share one marker
+type, so that `lt` on any other sort fails to compile. The model-build check is the single place
+that rejects a sort error.
+
 ### Layer: Checking — io.proofware.check
 
 Description: The checker, its report and its command line. A closed leaf: nothing depends on it.
+
+The numeric domain of a world is the segment 0..B. Evaluation computes B once per world, from the world and the
+model, and the report and the machine report carry one segment per world. A world whose B is above the cap
+is input that cannot be used; a B equal to the cap is allowed. The cap is a parameter of the check that
+defaults to 1,000; the command line sets no other.
 
 ### Layer: Acceptance — io.proofware.acceptance
 
@@ -174,11 +190,17 @@ Scenarios:
     start.
   - Alternate scenario 1b: a bound class cannot be instrumented, or its class loader does not see the
     recorder, then the class is left unchanged and a recorder fault is written.
-- Scenario 2: a bound method is entered or returns normally, then each probe registered for that moment
-  is given the receiver, the arguments and the result, and the code under check continues unchanged.
-  - Alternate scenario 2a: a probe throws, or reports a symbol the binding did not declare, then nothing
-    is thrown into the code under check and a recorder fault is written.
-  - Alternate scenario 2b: a bound method ends by throwing, then no return probe runs.
+- Scenario 2: a bound method is entered, returns normally or ends by throwing, then each probe registered
+  for that moment is given the receiver, the arguments and, by moment, the result or the thrown
+  exception, and the code under check continues unchanged.
+  - Alternate scenario 2a: a probe throws at any moment, including a throw, or reports a symbol the
+    binding did not declare, then nothing is thrown into the code under check, the original exception
+    goes on unchanged and a recorder fault is written.
+  - Alternate scenario 2b: a bound method ends by throwing, then each throw probe runs and the original
+    exception reaches the caller unchanged. A throw before or inside the superclass or own constructor
+    call is not covered. A method that catches the exception inside does not end by throwing.
+  - Alternate scenario 2c: probed calls nest and one exception unwinds through them, then one fact per
+    probed frame is recorded, innermost first.
 - Scenario 3: a probe opens a world with a key object, then that world becomes current for the reporting
   thread, and the trace names the first test seen running while the world was current.
 - Scenario 4: a probe reports a fact or an element, then it is written to the trace with the current
@@ -197,6 +219,7 @@ Scenarios:
 - Scenario 1: a model class and a trace are given, then every axiom gets exactly one verdict: VIOLATED,
   HELD, NOT EXERCISED or NOT BOUND, and the report lists the recorder faults, the bound symbols, the bound
   symbols never true, the count of each verdict and one entry per axiom.
+  - The report names the segment of each world, for example "numbers 0..7 in this world".
   - Alternate scenario 1a: an axiom is false under some assignment in some world, then it is VIOLATED,
     and its entry names the test of the first such world, the values of the assignment and the code
     location of each fact involved.
@@ -219,6 +242,9 @@ Scenarios:
   sorts in one axiom, or two symbols or two axioms with one identifier), the trace cannot be read, a given
   axiom id is not in the model, or the trace reports a symbol the model does not declare, then the cause is
   reported, no verdict is given, and the exit status is 2.
+  - Also unusable: a fact whose name in a numeric place is not a natural number in canonical decimal
+    form, rejected by Worlds as a fact with the wrong number of names is; and a number above the cap
+    (1,000 by default) that the segment would need, the cause naming the number and the cap.
 - Scenario 4: the check ends, then the checker also writes the Report as a machine report, to a new file for this run under its working directory, which holds what the Report holds and the exit status. Earlier machine reports are kept. The checker prints the path of the file it wrote on the error stream; when it prints none, the run wrote no machine report. A reader never takes a machine report from another run, or one partly written, for the result of this run.
   - Alternate scenario 4a: the input cannot be used, arguments missing included, then the machine report states the cause and gives no verdict.
   - Alternate scenario 4b: the machine report cannot be written, then the cause is reported on the error stream and the exit status is 4, unless an axiom is VIOLATED, when it is 1, or the input cannot be used, when it is 2. The order of precedence is 1 or 2, then 4, 3, 0.
@@ -235,6 +261,10 @@ Scenarios:
 - The code under check never depends on Proofware. A binding names classes and methods by name.
 - The recorder never throws into the code under check.
 - The agent changes only the bodies of bound methods. It adds no field and no method to a class.
+- A throw probe rethrows the original exception object, with its stack trace and suppressed exceptions
+  unchanged.
+- Only instrumented code calls the recorder's throw entry. A method with no throw probe keeps its
+  bytecode.
 - The checker loads exactly one class of the project, the named model class. It loads no class of the code
   under check and no binding.
 - A model class depends only on `io.proofware.model` and the JDK.
@@ -253,3 +283,11 @@ Scenarios:
 - The self-check's failure policy reads the report in Proofware's build. It adds no exit status and no
   option to the checker.
 - The self-check's judge stage runs without the agent, on the trace of the record stage of the same build.
+- The checker, the trace, Text and Facts treat the places of a symbol as a list and do not depend on
+  their number.
+- A switch over symbols matches Predicate, Definition and Function, never the arity of a symbol.
+- A switch over terms matches every kind of term and none matches an arity; a new kind of term
+  changes every such switch in the same commit.
+- The segment of the numeric domain is computed in one place, Evaluation. No other component derives
+  it or reads a number's range from anywhere else. The model supplies only its largest numeral and the
+  deepest successor nesting evaluation can build, with definitions expanded.

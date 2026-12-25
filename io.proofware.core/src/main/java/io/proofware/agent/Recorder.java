@@ -58,6 +58,14 @@ public final class Recorder implements Facts {
     dispatch(ProbeRegistry.RETURN, method, new Call(self, args, result));
   }
 
+  /**
+   * Called by the handler of an instrumented method that ends by throwing, before the same
+   * exception goes on to the caller.
+   */
+  public static void thrown(Throwable thrown, String method, Object self, Object[] args) {
+    dispatch(ProbeRegistry.THROW, method, new Call(self, args, null, thrown));
+  }
+
   /** Writes a recorder fault to the trace of the running recorder, and to the error stream. */
   static void report(String fault) {
     System.err.println("[proofware] " + fault);

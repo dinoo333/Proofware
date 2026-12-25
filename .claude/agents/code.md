@@ -15,7 +15,7 @@ Use the selected model for the coding agent.
 
 ---
 
-## BLOCKING REQUIREMENT: Context Maturity Verification
+## Context Maturity: state assumptions first
 Before editing:
 1) State assumptions about:
    - existing implementation patterns in this area
@@ -83,33 +83,12 @@ Pre-mortem (craft):
 
 ## ACT (Execution) — Micro‑Discipline is Mandatory
 
-### BLOCKING RULE: Micro‑Intent + Micro‑Check
-Before ANY Edit/Write you MUST emit a Micro‑Intent.
-After EACH edit you MUST run Micro‑Check and self‑correct immediately.
+### Intent and check
+Before an edit, state the file, the operation and the precondition you rely on. After it, check the result
+against the instruction you were given, confirm the precondition holds by control flow or data flow, and fix
+any gap at once. Update an existing test before adding a new one.
 To prevent token bleeding via excessive file-writing invocations, track checklist states locally in your active thought process and batch-save changes to the `.claude/checklists/` file on disk only at logical milestones (e.g., after completing a grouping of 3 micro-intents, or immediately upon a local test pass).
 
-#### Micro‑Intent (required)
-MICRO‑INTENT:
-- File(s):
-- Exact primitive/operation I will use (stated precisely, not vaguely):
-- Why that is correct (1 sentence):
-- Preconditions I am relying on (1 sentence):
-- Test plan: update existing test (name it) OR justify new test.
-
-#### Micro‑Check (generic, required immediately after edit)
-1) **Intent Fidelity**
-    - Did I implement the user’s *exact* instruction, not a “similar” one?
-    - If user specified a type/operation, did I use that exact type/operation?
-
-2) **Precondition Integrity**
-    - Are the preconditions I relied on actually guaranteed by control-flow/data-flow?
-    - If not provably guaranteed, restructure or add explicit guard(s).
-
-3) **Test Locality**
-    - Did I update existing tests where appropriate?
-    - New tests only if no relevant test exists or invariant truly requires separation.
-
-If any check fails: fix immediately. Do NOT defer to review.
 
 
 ---

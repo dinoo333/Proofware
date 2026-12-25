@@ -15,7 +15,7 @@ Use the selected model for the architecture agent.
 
 ---
 
-## BLOCKING REQUIREMENT: Context Maturity Verification
+## Context Maturity: state assumptions first
 Before guidance or review:
 1) State assumptions about:
     - layer/module structure and boundaries

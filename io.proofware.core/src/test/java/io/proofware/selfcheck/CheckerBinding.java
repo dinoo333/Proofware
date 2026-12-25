@@ -24,19 +24,23 @@ import java.util.Set;
  * {@code Checker.check} outside {@code Main.run}. The inputs of a check are read from the
  * arguments of {@code Checker.check}; a verdict from the return of {@code Checker.judge};
  * {@code PremiseTrue} and {@code Valued} from {@code Evaluation.holds}, the evaluator one layer
- * below the verdict. Classes are named by string, so this binding loads no checker class.
+ * below the verdict; {@code Rejected} from the throw of {@code Checker.check} when the exception
+ * is a {@code CheckInputException}, so a throw of another kind, or a return, is not a rejection.
+ * No entry is paired with its end: an end with no entry is not reported. Classes are named by
+ * string, so this binding loads no checker class.
  */
 public final class CheckerBinding implements Binding {
   static final String MAIN = "io.proofware.check.Main";
   static final String CHECKER = "io.proofware.check.Checker";
   static final String EVALUATION = "io.proofware.check.Evaluation";
+  static final String INPUT_REJECTED = "io.proofware.check.CheckInputException";
   static final String REPORT = "io.proofware.check.Report";
 
   /** The bound symbols. Exited and Selected are defined by a formula, so they are not bound. */
   static final List<String> SYMBOLS = List.of("violated", "held", "notExercised", "notBound",
       "InModel", "NamesAxioms", "Named", "HasVerdict", "HasPremise", "PremiseTrue", "Checkable",
       "Valued", "Reported", "Printed", "SaysUnreliable", "RecorderFaulted", "Bound", "HadFact",
-      "NamedNeverTrue", "Exit0", "Exit1", "Exit2", "Exit3", "Exit4");
+      "NamedNeverTrue", "Exit0", "Exit1", "Exit2", "Exit3", "Exit4", "Rejected");
 
   /** The axiom {@code Checker.judge} is judging on this thread. */
   private static final ThreadLocal<Judged> JUDGED = new ThreadLocal<>();
@@ -84,6 +88,12 @@ public final class CheckerBinding implements Binding {
       facts.fact("Reported");
       for (String symbol : ((Report) call.result()).neverTrue()) {
         facts.fact("NamedNeverTrue", symbol);
+      }
+    });
+
+    probes.onThrow(CHECKER, "check", (call, facts) -> {
+      if (call.thrown().getClass().getName().equals(INPUT_REJECTED)) {
+        facts.fact("Rejected");
       }
     });
 

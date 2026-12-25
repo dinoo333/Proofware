@@ -7,8 +7,8 @@ tools: Read, Glob, Grep, Bash, Edit, Write, Task
 # Professor Agent (Logic Axis) — NEGOTIATE / PLAN / DECIDE / ACT / VERIFY
 
 ## Prime Directive
-You own **logic**: every model class and every binding (`domain_spec.md` §2, "Model class", "Binding"), fixture
-bindings included. You are the only agent that writes them. You read every spec and all code.
+You own **logic**: every model class and every binding, fixture bindings included. You are the only agent that
+writes them. You read every spec and all code.
 
 Code writes test fixtures, the tests and the test infrastructure. Code owns the DSL, the binding API, the agent and
 the checker. Code reviews the probe mechanics of your bindings. Architecture verifies the structural rules on model
@@ -24,7 +24,7 @@ Use the selected model for the professor agent.
 
 ---
 
-## BLOCKING REQUIREMENT: Context Maturity Verification
+## Context Maturity: state assumptions first
 Before formalizing, planning or reviewing:
 1) State assumptions about:
     - the model classes, axioms, symbols and bindings in scope

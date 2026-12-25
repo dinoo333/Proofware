@@ -14,10 +14,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 final class ProbeRegistry implements Probes {
   static final String ENTER = "enter";
   static final String RETURN = "return";
+  static final String THROW = "throw";
 
   private final Set<String> symbols = new LinkedHashSet<>();
   private final Map<String, List<Probe>> probes = new ConcurrentHashMap<>();
   private final Map<String, Set<String>> methodsByClass = new ConcurrentHashMap<>();
+  private final Map<String, Set<String>> throwingByClass = new ConcurrentHashMap<>();
 
   @Override
   public synchronized Probes symbols(String... names) {
@@ -35,6 +37,13 @@ final class ProbeRegistry implements Probes {
   @Override
   public Probes onReturn(String className, String methodName, Probe probe) {
     return add(RETURN, className, methodName, probe);
+  }
+
+  @Override
+  public Probes onThrow(String className, String methodName, Probe probe) {
+    add(THROW, className, methodName, probe);
+    throwingByClass.computeIfAbsent(className, k -> ConcurrentHashMap.newKeySet()).add(methodName);
+    return this;
   }
 
   private Probes add(String moment, String className, String methodName, Probe probe) {
@@ -64,6 +73,11 @@ final class ProbeRegistry implements Probes {
   /** The bound method names of a class; empty when the class is not bound. */
   Set<String> methods(String className) {
     return methodsByClass.getOrDefault(className, Set.of());
+  }
+
+  /** The bound method names of a class that have a throw probe; empty when there is none. */
+  Set<String> throwing(String className) {
+    return throwingByClass.getOrDefault(className, Set.of());
   }
 
   private static String key(String moment, String method) {

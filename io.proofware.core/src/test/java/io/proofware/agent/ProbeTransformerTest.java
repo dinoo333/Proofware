@@ -58,6 +58,16 @@ class ProbeTransformerTest {
   }
 
   @Test
+  void classBoundOnlyByThrowProbeIsInstrumented() throws IOException {
+    registry.onThrow(SAMPLE, "fail", (call, facts) -> facts.world(call.self()));
+
+    byte[] probed = transform(Sample.class.getClassLoader(), original);
+
+    assertThat(probed).isNotNull().isNotEqualTo(original);
+    assertThat(closedTrace()).noneMatch(TraceRecord.Fault.class::isInstance);
+  }
+
+  @Test
   void unboundClassIsLeftUnchanged() throws IOException {
     registry.onEnter("some.other.Type", "greet", (call, facts) -> facts.world(call.self()));
 

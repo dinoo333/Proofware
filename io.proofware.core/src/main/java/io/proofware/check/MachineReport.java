@@ -46,6 +46,9 @@ final class MachineReport {
     report.faults().forEach(fault -> rows.add(List.of("recorder fault", fault)));
     report.bound().forEach(symbol -> rows.add(List.of("bound symbol", symbol)));
     report.neverTrue().forEach(symbol -> rows.add(List.of("bound symbol never true", symbol)));
+    report.segments().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(segment ->
+        rows.add(List.of("segment", Integer.toString(segment.getKey()),
+            Report.numbers(segment.getValue()))));
     for (Verdict verdict : Verdict.values()) {
       rows.add(List.of("verdict count", verdict.label(), Long.toString(report.count(verdict))));
     }

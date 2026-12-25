@@ -45,7 +45,8 @@ package `io.proofware.model`, and it returns them from a method with this signat
 public static Model model()
 ```
 
-The Java compiler checks the sorts and the number of arguments of every symbol. `Model.of` checks the
+The Java compiler checks the sorts and the number of arguments of every symbol, for the widths in the table
+below. `Model.of` checks the
 rest when the checker calls `model()`.
 
 ### Signature
@@ -57,10 +58,10 @@ a binding and a trace use.
 | Method | Declares |
 |---|---|
 | `sort(id, name)` | a sort |
-| `pred(id, name)`, `pred(id, name, S1)`, `pred(id, name, S1, S2)` | a predicate with zero, one or two arguments, of the given sorts |
-| `func(id, name, S1, R)`, `func(id, name, S1, S2, R)` | a function with one or two arguments and a value of sort `R` |
+| `pred(id, name)`, `pred(id, name, S1)`, `pred(id, name, S1, S2)`, `pred(id, name, S1, S2, S3)`, `pred(id, name, S1, S2, S3, S4)` | a predicate with zero to four arguments, of the given sorts |
+| `func(id, name, S1, R)`, `func(id, name, S1, S2, R)`, `func(id, name, S1, S2, S3, R)` | a function with one to three arguments and a value of sort `R` |
 | `constant(id, name, S)` | a constant of sort `S` |
-| `def(id, name, body)`, `def(id, name, x, body)`, `def(id, name, x, y, body)` | a predicate with zero, one or two parameters, defined as equivalent to the formula `body` |
+| `def(id, name, body)`, `def(id, name, x, body)`, `def(id, name, x, y, body)`, `def(id, name, x, y, z, body)` | a predicate with zero to three parameters, defined as equivalent to the formula `body` |
 
 - Each sort has a marker type, such as `interface Seat {}`. A `Sort<Seat>` keeps the seats apart from
   the other sorts at compile time.
@@ -80,6 +81,46 @@ fluent fact, and the order of the world's last fact of any symbol.
 A predicate that is not a fluent has no state. Within a world, its fact counts at every state, also at
 states before it was recorded.
 
+### Numbers
+
+`Dsl.NAT` is the built-in sort of the natural numbers 0, 1, 2, and so on. Its marker type is `Nat`. No
+model may declare a sort named `Nat`. It is a sort of its own: no number is a state, and comparing a
+number with a state is rejected. A place of sort `NAT` never makes a predicate a fluent.
+
+- `num(3)` is the number 3. It needs no fact, and means the same in every world.
+- `succ(n)` is the number after `n`. It needs no fact. It is never 0, and two different numbers never have
+  the same successor.
+- `lt(m, n)` says `m` is before `n`, on two numbers as on two states. There is no `≤`: write
+  `lt(m, n).or(m.eq(n))`.
+
+```java
+Var<Nat> k = NAT.var("k");
+// 1 <= k <= size + 1
+lt(num(1), k).or(k.eq(num(1))).and(lt(k, succ(size)).or(k.eq(succ(size))))
+```
+
+A binding reports a number as its decimal name: digits only, no sign, no leading zero, for example
+`"0"` or `"12"`. This holds for a place of sort `NAT`, for the value of a function whose result sort is
+`NAT`, and for an element of that sort. A name that is not a natural number in that form stops the check
+with exit status 2. It is not a recorder fault.
+
+In each world, a variable of sort `Nat` ranges over the numbers 0 up to B, called the segment. B is the
+largest number the world records or the model writes as a numeral, plus the deepest nesting of `succ` that evaluation can
+build: `succ(succ(n))` nests twice, and a definition applied to a term counts its body with the term in
+place of each parameter, so `Step(succ(m), k)` for `Step(n, k)` defined as `k = succ(n)` nests twice. The segment holds every number from 0 to B, also those no fact
+mentions, and a symbol with no fact for a number is false for it. A term may go above B, for example
+`succ(n)` for `n` equal to B. Its value is the number, so `lt(n, succ(n))` is true there as well.
+
+The report names the segment of each world, for example `numbers 0..7 in this world`. A verdict over
+`Nat` holds for those numbers in the runs recorded, not for all natural numbers. An axiom that quantifies
+over numbers with no guard is legal, and has the same limits.
+
+The cap is 1000 on B. When a world needs a number above 1000, the check stops with exit status 2 and the
+cause names that number and the cap, for example `world 1 needs the number 1001, which is above the cap of
+1000`. A B of 1000 is allowed. A recorded 1000 in a model that writes `succ` needs 1001 and is rejected.
+The cap is a parameter of the checker's code, not an option of the command line and not a declaration of
+the model.
+
 ### Axioms
 
 An axiom is built in this order:
@@ -97,8 +138,8 @@ says in words what the axiom says.
 
 | Write | Meaning |
 |---|---|
-| `P.of(x)`, `P.of(x, y)`; a predicate without arguments is itself a formula | an atom |
-| `f.of(x)`, `f.of(x, y)` | a function application, a term |
+| `P.of(x)`, `P.of(x, y)`, `P.of(x, y, z)`, `P.of(w, x, y, z)`; a predicate without arguments is itself a formula | an atom |
+| `f.of(x)`, `f.of(x, y)`, `f.of(x, y, z)` | a function application, a term |
 | `a.and(b)`, `and(a, b, …)` | and |
 | `a.or(b)`, `or(a, b, …)` | or |
 | `a.implies(b)` | implies |
@@ -107,7 +148,8 @@ says in words what the axiom says.
 | `exists(x, a)` | for some `x` |
 | `forAll(x, a)` | for every `x` |
 | `t.eq(u)`, `t.ne(u)` | equal, not equal |
-| `lt(s1, s2)` | state `s1` comes before state `s2`; only on terms of sort `State` |
+| `lt(a, b)` | `a` comes before `b`; only on two terms of sort `State` or two terms of sort `Nat` |
+| `num(3)`, `succ(n)` | a number, the number after `n`; terms of sort `Nat` |
 
 The method calls group the formula, so no notation needs parentheses or precedence.
 
@@ -123,8 +165,8 @@ The checker reads an axiom as `∀x. premise → conclusion`:
 ### Variables
 
 A quantified variable ranges over every individual of its sort in the world. These are the names that
-the world's facts carry in places of that sort, and the elements reported for that sort. `State` is the
-exception described above.
+the world's facts carry in places of that sort, and the elements reported for that sort. `State` and
+`Nat` are the exceptions described above.
 
 The absence of a fact means the symbol is false. `not(P.of(x))` is true when no fact `P(x)` was
 recorded.
@@ -137,9 +179,11 @@ recorded.
 - a variable that no quantifier binds;
 - one letter with two sorts in one axiom or one definition;
 - two declarations or axioms with one identifier;
-- two symbols or two sorts with one name, or a sort named `State`;
+- two symbols or two sorts with one name, or a sort named `State` or `Nat`;
 - a symbol applied to the wrong number or sorts of arguments;
-- a comparison of two different sorts, or `lt` on a sort other than `State`;
+- a comparison of two different sorts, a number against a state included, or `lt` on a sort other than
+  `State` or `Nat`;
+- the successor of a term that is not a number;
 - a quantifier without variables;
 - a symbol that the declarations do not list.
 
@@ -229,9 +273,9 @@ You write against five types of the package `io.proofware`:
 | Type | Role |
 |---|---|
 | `Binding` | Your class. Its method `bind(Probes)` declares the bound symbols and registers the probes. |
-| `Probes` | `symbols(String...)` declares the bound symbols. `onEnter` and `onReturn` register a probe for a class and a method. |
+| `Probes` | `symbols(String...)` declares the bound symbols. `onEnter`, `onReturn` and `onThrow` register a probe for a class and a method. |
 | `Probe` | `on(Call, Facts)` reports the facts of one call. |
-| `Call` | `self()`, `args()`, `result()` and `arg(int)`: what the probe sees. |
+| `Call` | `self()`, `args()`, `result()`, `thrown()` and `arg(int)`: what the probe sees. |
 | `Facts` | `world`, `fact`, `element` and `nameOf`: where the probe reports to. |
 
 ### The binding class
@@ -248,11 +292,26 @@ You write against five types of the package `io.proofware`:
 - Name a class by its binary name and a method by its simple name. Name a constructor `<init>`.
 - A probe runs for every overload of the method name.
 - `onEnter` runs a probe when the method is entered. `onReturn` runs it when the method returns normally.
-  No return probe runs when the method ends by throwing.
-- `self()` is null for a static method and at the entry of a constructor.
-- `args()` holds the arguments, primitives boxed. An argument is read when the probe runs, so at return a
-  parameter the method assigned shows its last value.
-- `result()` is the returned value, boxed; null at an entry and for a `void` method.
+  `onThrow` runs it when the method ends by throwing: an exception leaves the method and reaches its caller.
+  A call has one end, a normal return or a throw. A binding that saw a call enter knows it has ended
+  when its return probe or its throw probe runs for that call.
+- An exception that the method catches is not a throw. An exception that the method replaces by another
+  is reported as the other one. A `finally` block that lets the exception through reports it once.
+- When a call ends by throwing and the exception passes through several probed methods, each reports in
+  the order of the unwinding: the innermost method first. The same exception object is seen at each level.
+- `thrown()` is the exception at a throw; null at an entry and at a normal return. The same object, with
+  its stack trace and suppressed exceptions, reaches the caller: a probe observes it and never replaces
+  it. A probe must not change it.
+- `self()` is null for a static method, at the entry of a constructor and at the throw of a constructor.
+- A throw of a constructor is reported only after its `super(...)` or `this(...)` call. A throw before
+  that call or inside it is not reported, and neither is the end of that call.
+- `args()` holds the arguments, primitives boxed. An argument is read when the probe runs, so at return or
+  at a throw a parameter the method assigned shows its last value.
+- `result()` is the returned value, boxed; null at an entry, at a throw and for a `void` method. It is
+  never the thrown exception.
+- A call that was entered before the agent instrumented its class, or while the recorder was stopped,
+  can end with no entry seen.
+- A throw probe runs before the lock of a `synchronized` method is released, as a return probe does.
 - A bound method that a probe calls runs no probe. Probes do not run inside probes.
 
 ### Worlds
@@ -268,22 +327,26 @@ with no current world is dropped and counted. A dropped fact makes the result un
 `facts.fact(symbol, names...)` records that a bound symbol holds for the named individuals in the current
 world. The number of names depends on the symbol:
 
-- a predicate: one name per sort; a fluent leaves out its state;
+- a predicate: one name per sort, in order; a fluent leaves out its state;
 - a function: the names of its arguments, then the name of its value;
 - a constant: one name, its value.
+
+A name in a place of sort `Nat` is a decimal number: see [Numbers](#numbers).
 
 A fact of an undeclared symbol makes `facts.fact` throw, so the probe fails there and its later facts are
 lost. The failed probe is a recorder fault. A fact with the wrong number
 of names stops the check with exit status 2.
 
 `facts.element(sort, name)` adds an individual to a sort of the current world when no fact mentions it.
-The sort must be one the model declares. Do not report elements of sort `State`.
+The sort must be one the model declares or uses. Do not report elements of sort `State`. An element of
+sort `Nat` is a decimal number.
 
 `facts.nameOf(object)` returns a name such as `Ticket#1`. The same object always gets the same name, and
 no other object gets it in this run. The object stays reachable until the run ends. Such names vary
 between runs.
 
-A probe that throws does not disturb the code under check. Its failure is a recorder fault.
+A probe that throws does not disturb the code under check, at an entry, a normal return and a throw alike.
+Its failure is a recorder fault, and at a throw the original exception still reaches the caller.
 
 ### Example
 
@@ -295,12 +358,15 @@ public final class OfficeBinding implements Binding {
   // The class literal loads BoxOffice before the agent instruments it.
   private static final String OFFICE = BoxOffice.class.getName();
 
+  private final Attempts attempts = new Attempts();
+
   /** Creates the binding. The agent calls this once. */
   public OfficeBinding() {}
 
   @Override
   public void bind(Probes probes) {
-    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled", "requestedSeat");
+    probes.symbols("Blocked", "Issued", "seatOf", "guestOf", "Cancelled", "requestedSeat",
+        "IssuedFor", "Refused");
 
     probes.onReturn(OFFICE, "<init>", (call, facts) -> {
       facts.world(call.self());
@@ -309,7 +375,12 @@ public final class OfficeBinding implements Binding {
         facts.fact("Blocked", seat);
       }
     });
-    probes.onEnter(OFFICE, "book", (call, facts) -> facts.world(call.self()));
+    probes.onEnter(OFFICE, "book", (call, facts) -> {
+      facts.world(call.self());
+      attempts.enter();
+    });
+    probes.onReturn(OFFICE, "book", (call, facts) -> attempts.end());
+    probes.onThrow(OFFICE, "book", (call, facts) -> attempts.refused(facts));
     probes.onEnter(OFFICE, "bookTogether", (call, facts) -> facts.world(call.self()));
     probes.onEnter(OFFICE, "cancel", (call, facts) -> facts.world(call.self()));
 
@@ -319,6 +390,7 @@ public final class OfficeBinding implements Binding {
       facts.fact("Issued", name);
       facts.fact("seatOf", name, ticket.seat());
       facts.fact("guestOf", name, ticket.guest());
+      attempts.issued(facts, name);
     });
     probes.onReturn(OFFICE, "cancel", (call, facts) -> facts.fact("Cancelled"));
   }
@@ -328,6 +400,11 @@ public final class OfficeBinding implements Binding {
 A world is one box office. The return of the constructor and the entry of `book`, `bookTogether` and
 `cancel` open the world of the box office. `Refunded` is left unbound on purpose. `requestedSeat` is
 declared, but no probe reports it: the box office has no waiting list.
+
+An attempt is one call of `book`. `Attempts` keeps a stack of the open attempts of each thread: the
+entry of `book` names an attempt, and the return or the throw of `book` ends it. `Refused(attempt)` is
+reported at the throw of `book`, and `IssuedFor(ticket, attempt)` when `issue` returns the ticket during
+an open attempt. The axiom `office.A7` reads both.
 
 ## 3. Attach the agent
 
@@ -431,9 +508,11 @@ The report starts with these lines, in this order:
    show only in the `trace:` line and the `result: unreliable` line.
 3. `bound symbols: …`.
 4. `bound symbols never true in any world: …`, or `none`.
-5. `verdicts: …`, the count of each verdict.
-6. `result: N violated`, or `result: no violation found in this trace`.
-7. `result: unreliable, because the run had a recorder fault`, when the run had one.
+5. `world N: numbers 0..B in this world`, once for each world, when the model uses sort `Nat`; a model
+   without it has no such line.
+6. `verdicts: …`, the count of each verdict.
+7. `result: N violated`, or `result: no violation found in this trace`.
+8. `result: unreliable, because the run had a recorder fault`, when the run had one.
 
 Then comes one entry per axiom, in the order of the model. NOT BOUND entries come last, after a
 blank line.
@@ -478,6 +557,9 @@ Status 2 has these causes:
 - the trace does not start with the bound symbols;
 - a name the binding declares that the model does not, or that the model defines by `def`;
 - a fact with the wrong number of names;
+- a name that is not a natural number in decimal form in a place of sort `Nat`, as a fact, a function value
+  or an element;
+- a world that needs a number above the cap of 1000 (message: `which is above the cap of 1000`);
 - an element of a sort the model does not use (message: `which the model does not use`);
 - an axiom id on the command line that is not an axiom of the model.
 
@@ -513,6 +595,7 @@ Each line is one row, and the first field names the row:
 | `recorder fault` | one fault; one row each |
 | `bound symbol` | one bound symbol; one row each |
 | `bound symbol never true` | one symbol; one row each |
+| `segment` | a world number and its segment, as `numbers 0..B in this world`; one row per world, only when the model uses sort `Nat` |
 | `verdict count` | a verdict, as `VIOLATED`, `HELD`, `NOT EXERCISED` or `NOT BOUND`, and its count |
 | `violation found` | `true` or `false` |
 | `result unreliable` | `true` or `false` |
@@ -552,9 +635,9 @@ The report:
 
 ```text
 trace: 6 worlds, 0 facts dropped outside a world, 0 probe failures
-bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat
+bound symbols: Blocked, Issued, seatOf, guestOf, Cancelled, requestedSeat, IssuedFor, Refused
 bound symbols never true in any world: Cancelled, requestedSeat
-verdicts: 1 VIOLATED, 2 HELD, 2 NOT EXERCISED, 1 NOT BOUND
+verdicts: 1 VIOLATED, 3 HELD, 2 NOT EXERCISED, 1 NOT BOUND
 result: 1 violated
 
 office.A1  HELD           premise true in 5 of 6 worlds
@@ -565,6 +648,7 @@ office.A2  VIOLATED       in 1 of 6 worlds; first: BoxOfficeHuntTest#blockedSeat
 office.A3  NOT EXERCISED  premise never true; first part never met: Cancelled(s1)
 office.A5  HELD           evaluated in 6 of 6 worlds
 office.A6  NOT EXERCISED  no world gives the variables a value
+office.A7  HELD           premise true in 2 of 6 worlds
 
 office.A4  NOT BOUND      Refunded
 ```
@@ -582,6 +666,8 @@ The exit status is 1. Read it like this:
 - `office.A6` has no premise. It is NOT EXERCISED. The box office has no waiting list, so no world gives
   a value to its variable `r` of sort `Request`. `requestedSeat` is also listed as a bound symbol never
   true in any world.
+- `office.A7` is HELD. A probe on the throw of `book` reported `Refused` in 2 worlds, and no ticket was
+  issued during those attempts. Without `onThrow` the premise could not be reported.
 
 To check one axiom only, add its id after the trace file: `… io.proofware.acceptance.office.OfficeModel
 <trace file> office.A2`.
@@ -631,7 +717,8 @@ office.A2  VIOLATED       in 1 of 6 worlds; first: BoxOfficeHuntTest#blockedSeat
 1. The number of worlds that violate the axiom, and the test of the first one.
 2. The values of the variables under which the axiom is false.
 3. Each fact involved, with the code location where its probe ran: the bound method, plus the line of
-   the return for an `onReturn` probe. An `onEnter` probe gives no line number.
+   the return for an `onReturn` probe and the first line of the method for an `onThrow` probe, not the
+   line that threw. An `onEnter` probe gives no line number.
 
 A violation is not a recorder fault, and it is not a test failure. Read the report's header lines for
 recorder faults too: see [§7](#7-know-what-a-run-did-not-check).
@@ -686,8 +773,10 @@ confidence further.
 ## Pitfalls
 
 - **`not(P)` is absence.** A fact the binding failed to report makes `not(P)` true.
-- **A missing function value.** When a function has no fact for its arguments, both `eq` and `ne` on it
+- **A missing function value.** When a function has no fact for its arguments, `eq`, `ne` and `lt` on it
   are false.
+- **Numbers stop at B.** A quantifier over `Nat` ranges over 0..B of the world only. A verdict says
+  nothing about larger numbers. Read the `numbers 0..B in this world` line of the report.
 - **Non-fluents are timeless within a world.** A fact recorded late still counts at earlier states.
 - **The states of a world.** A variable of sort `State` takes 0, the order of each fluent fact and the
   order of the world's last fact, not every order.

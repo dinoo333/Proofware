@@ -22,8 +22,21 @@ public interface Probes {
   /**
    * Runs {@code probe} when a method of that name returns normally.
    *
-   * <p>No probe runs when the method ends by throwing. An argument is read when the method
-   * returns, so a parameter the method assigned shows its last value.
+   * <p>No return probe runs when the method ends by throwing; {@link #onThrow} covers that. An
+   * argument is read when the method returns, so a parameter the method assigned shows its last
+   * value.
    */
   Probes onReturn(String className, String methodName, Probe probe);
+
+  /**
+   * Runs {@code probe} when a method of that name ends by throwing: an exception leaves the method
+   * and reaches its caller. The probe reads it through {@link io.proofware.Call#thrown()}.
+   *
+   * <p>The same exception object, with its stack trace and suppressed exceptions, reaches the
+   * caller. An exception that the method catches is not a throw; one that it replaces is
+   * reported as the replacement. An argument is read when the method ends, as for
+   * {@link #onReturn}. A throw before or inside the {@code super} or {@code this} call of a
+   * constructor is not reported, and the receiver of a constructor that throws is null.
+   */
+  Probes onThrow(String className, String methodName, Probe probe);
 }

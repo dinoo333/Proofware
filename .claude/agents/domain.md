@@ -13,7 +13,7 @@ Use the selected model for the domain agent.
 
 ---
 
-## BLOCKING REQUIREMENT: Context Maturity Verification
+## Context Maturity: state assumptions first
 Before guidance or review:
 1) State assumptions about:
     - domain terms/concepts involved

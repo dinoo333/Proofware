@@ -68,6 +68,21 @@
   symbols the narrow model leaves out, and why `requestedSeat` has no probe.
 - 2026-12-19 / Code agent: Section 2 says how to measure self-check coverage and how to read the
   result.
+- 2026-12-20 / Code agent: The wide fixture checks predicates of three and four places and a
+  definition of three parameters. `WideOfficeModel`, `WideOfficeBinding`, `FaultyWideOfficeBinding`
+  and `WrongArityOfficeModel` are the Professor's. `WideHuntNightTest` and `WideCleanNightTest` are
+  mains that drive the public API of `BoxOffice`; their names end with `Test` so that the recorder
+  names them as the opener of the world. `WideOfficeAcceptanceTest` records each run in a child
+  JVM with the agent, not by a pom execution, and checks it with the command line of the checker.
+  `threePlaceAndFourPlaceFluentsGetVerdictsOnHuntAndCleanRuns` pins the verdicts of the four axioms
+  on both runs. `axiomOverUnboundThreeParameterDefinitionDecidesVerdict` shows `wide.A1`, written
+  over the unbound `SoldTicket`, is VIOLATED. `reportNamesTheTestThePlacesAndTheCodeLocationOfTheViolatingFact`
+  pins the opener, the seat and the guest, and the code location of `Blocked` and `Sold`.
+  `faultyWideBindingViolatesSoldAxiomOnCleanRun` is a result about the fixture, not about
+  `BoxOffice`. `modelApplyingThreePlacePredicateToTwoArgumentsIsRejected` pins the rejection, in
+  the text and in the machine report. The two-place acceptance tests are unchanged.
+- 2026-12-23 / Code agent: A throw probe is proven on the sample. `LeakyBoxOffice` issues the ticket and then throws; `RefusalNightTest` and `LeakyRefusalNightTest` are the two mains; `RefusedSeatAcceptanceTest` records each in a child JVM and expects `office.A7` HELD at `BoxOffice` and VIOLATED at `LeakyBoxOffice`. `VerificationRunAcceptanceTest` counts 8 bound symbols and 3 HELD, and expects the `Refused` fact at the method `BoxOffice.book`.
+- 2026-12-24 / Code agent: `UnusableInputAcceptanceTest#traceNumberBeyondAnInt` and `#traceLineNestedTooDeep` run the checker on a trace with a world number above the `int` range and a line of 100,000 `[`: each gives exit status 2, the cause naming the line, a machine report and no verdict.
 
 ## 5 AI Invariants: correctness, precision, testability
 

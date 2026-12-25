@@ -6,10 +6,11 @@ import io.proofware.model.Const;
 import io.proofware.model.Definition;
 import io.proofware.model.Dsl;
 import io.proofware.model.Formula;
-import io.proofware.model.Function;
 import io.proofware.model.Model;
+import io.proofware.model.Numeral;
 import io.proofware.model.Predicate;
 import io.proofware.model.Sort;
+import io.proofware.model.Successor;
 import io.proofware.model.Symbol;
 import io.proofware.model.Term;
 import io.proofware.model.Var;
@@ -20,7 +21,9 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Set;
+import java.util.stream.LongStream;
 
 /**
  * Evaluates formulas in one world.
@@ -28,25 +31,55 @@ import java.util.Set;
  * <p>A variable ranges over the individuals of its sort that the world recorded. A state is the
  * order of a fact. A fluent holds from the state of its fact onward. A symbol with no fact is
  * false, and a function with no fact has no value: an atom or a comparison on it is false.
+ *
+ * <p>A number is a {@code Long} everywhere. A variable of sort {@code Nat} ranges over the segment
+ * 0..B of the world, where B is the largest number the world records or the model writes, plus the
+ * deepest nesting of {@code succ} that evaluation can build, definitions expanded. A model with no
+ * numeric sort has no segment.
+ * {@link Worlds} has checked that every name in a numeric place is a natural number.
  */
 final class Evaluation {
+  /** The cap on B that a check uses unless it is given another. */
+  static final long DEFAULT_CAP = 1000;
+
+  private static final String NAT = Dsl.NAT.name();
+
   private final World world;
   private final Map<String, List<Object>> domains = new HashMap<>();
+  private final OptionalLong segment;
 
-  Evaluation(Model model, World world) {
+  /**
+   * Builds the domains of one world.
+   *
+   * @param cap the largest B allowed; {@link Checker} keeps it from 0 to half of
+   *     {@code Long.MAX_VALUE}, so that no successor in the model overflows
+   * @throws CheckInputException when B is above {@code cap}
+   */
+  Evaluation(Model model, World world, long cap) {
     this.world = world;
+    long[] largest = {model.largestNumeral()};
     Map<String, Set<Object>> found = new HashMap<>();
-    world.elements().forEach((sort, names) -> individuals(found, sort).addAll(names));
+    world.elements().forEach((sort, names) -> {
+      if (sort.equals(NAT)) {
+        names.forEach(name -> largest[0] = Math.max(largest[0], Long.parseLong(name)));
+      } else {
+        individuals(found, sort).addAll(names);
+      }
+    });
     Set<Object> states = individuals(found, Dsl.STATE.name());
     states.add(0L);
     states.add((long) world.last());
     for (String name : world.symbolsWithFacts()) {
       Symbol symbol = model.symbol(name);
-      List<Sort<?>> sorts = sortsOfNames(symbol);
+      List<Sort<?>> sorts = model.factSorts(name);
       boolean fluent = symbol instanceof Predicate predicate && predicate.fluent();
       world.facts(name).forEach((names, at) -> {
         for (int i = 0; i < names.size(); i++) {
-          individuals(found, sorts.get(i).name()).add(names.get(i));
+          if (sorts.get(i).name().equals(NAT)) {
+            largest[0] = Math.max(largest[0], Long.parseLong(names.get(i)));
+          } else {
+            individuals(found, sorts.get(i).name()).add(names.get(i));
+          }
         }
         if (fluent) {
           states.add((long) at.sequence());
@@ -54,23 +87,32 @@ final class Evaluation {
       });
     }
     found.forEach((sort, values) -> domains.put(sort, sorted(values)));
+    if (model.usesNat()) {
+      long top = top(world, largest[0], model.deepestSuccessor(), cap);
+      domains.put(NAT, LongStream.rangeClosed(0, top).boxed().map(Object.class::cast).toList());
+      segment = OptionalLong.of(top);
+    } else {
+      segment = OptionalLong.empty();
+    }
+  }
+
+  /** B: the largest number plus the deepest successor nesting, which must not pass the cap. */
+  private static long top(World world, long largest, int nesting, long cap) {
+    long needed = largest > Long.MAX_VALUE - nesting ? Long.MAX_VALUE : largest + nesting;
+    if (needed > cap) {
+      throw new CheckInputException("world " + world.id() + " needs the number " + needed
+          + ", which is above the cap of " + cap);
+    }
+    return needed;
+  }
+
+  /** The top B of the segment 0..B of this world; empty when the model has no numeric sort. */
+  OptionalLong segment() {
+    return segment;
   }
 
   private static Set<Object> individuals(Map<String, Set<Object>> found, String sort) {
     return found.computeIfAbsent(sort, unused -> new LinkedHashSet<>());
-  }
-
-  /** The sort of each name a fact of {@code symbol} carries. */
-  private static List<Sort<?>> sortsOfNames(Symbol symbol) {
-    return switch (symbol) {
-      case Function function -> {
-        List<Sort<?>> sorts = new ArrayList<>(function.arguments());
-        sorts.add(function.result());
-        yield sorts;
-      }
-      case Predicate predicate -> predicate.fluent()
-          ? predicate.sorts().subList(1, predicate.sorts().size()) : predicate.sorts();
-    };
   }
 
   private static List<Object> sorted(Set<Object> values) {
@@ -180,22 +222,35 @@ final class Evaluation {
     };
   }
 
-  /** The value of a term: a name or a state; null when it has none. */
+  /**
+   * The value of a term: a name, a state or a number; null when it has none. A numeral and a
+   * successor have a value in every world, above the segment too.
+   */
   Object value(Term<?> term, Map<String, Object> values) {
     return switch (term) {
       case Var<?> variable -> values.get(variable.letter());
-      case Const<?> constant -> function(constant.name(), List.of());
+      case Const<?> constant ->
+          valueOf(constant.sort(), function(constant.name(), List.of()));
+      case Numeral numeral -> numeral.value();
+      case Successor successor -> value(successor.of(), values) instanceof Long number
+          ? number + 1 : null;
       case AppliedFunction<?> applied -> {
         List<Object> arguments = new ArrayList<>();
         for (Term<?> argument : applied.arguments()) {
           arguments.add(value(argument, values));
         }
-        yield arguments.contains(null) ? null : function(applied.function().name(), arguments);
+        yield arguments.contains(null) ? null : valueOf(applied.function().result(),
+            function(applied.function().name(), arguments));
       }
     };
   }
 
-  private Object function(String function, List<Object> arguments) {
+  /** The value a recorded name stands for: a {@code Long} in a numeric sort, else the name. */
+  private static Object valueOf(Sort<?> sort, String name) {
+    return name != null && sort.name().equals(NAT) ? (Object) Long.parseLong(name) : name;
+  }
+
+  private String function(String function, List<Object> arguments) {
     List<String> wanted = names(arguments);
     for (List<String> recorded : world.facts(function).keySet()) {
       if (recorded.subList(0, recorded.size() - 1).equals(wanted)) {
